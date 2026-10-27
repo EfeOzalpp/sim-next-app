@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { isColorTheme } from "@/constants/color-themes";
+import { isColorTheme, syncChromeScheme } from "@/constants/color-themes";
 
 const THEME_STORAGE_KEY = "sim-theme";
 const COLOR_THEME_STORAGE_KEY = "sim-color-theme";
@@ -76,6 +76,7 @@ export default function ThemeStorageSync() {
 		} catch {
 			// Browser chrome still follows the theme when storage is unavailable.
 		}
+		syncChromeScheme(root);
 		syncBrowserColor();
 
 		const observer = new MutationObserver((mutations) => {
@@ -84,6 +85,7 @@ export default function ThemeStorageSync() {
 					if (mutation.attributeName === "data-theme") {
 						persistCurrentTheme();
 					} else if (mutation.attributeName === "data-color-theme") {
+						syncChromeScheme(root);
 						persistCurrentColorTheme();
 					}
 				}

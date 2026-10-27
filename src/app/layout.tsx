@@ -8,8 +8,11 @@ import "@/theme/antd-reset.css";
 import "@/theme/app-theme/styling-theme.css";
 import "@/theme/mainframe-theme/default.css";
 import "@/theme/mainframe-theme/safety-orange.css";
-import "@/theme/mainframe-theme/fruit-smoothie.css";
+import "@/theme/mainframe-theme/blue-washed.css";
 import "@/theme/mainframe-theme/rainbow.css";
+import "@/theme/mainframe-theme/pozen-center.css";
+import "@/theme/mainframe-theme/farmhouse.css";
+import "@/theme/mainframe-theme/christmas.css";
 import "@/theme/app-theme/font-theme.css";
 import "@/theme/tailwind.css";
 
@@ -23,6 +26,7 @@ import AppTopBar from "@/app/layout-composition/AppTopBar/AppTopBar";
 import EditUserFormContent from "@/app/users/[id]/edit/EditUserFormContent";
 import NavBar from "@/app/layout-composition/NavBar/NavBar";
 import MobileNavBar from "@/app/layout-composition/NavBar/MobileNavBar";
+import ThemeCanvas from "@/app/layout-composition/ThemeCanvas";
 import ThemeStorageSync from "@/app/layout-composition/ThemeStorageSync";
 import SimHistoryModal from "@/components/domain/sim-history/SimHistoryModal";
 import { PageChromeProvider } from "@/components/layout/PageChrome";
@@ -34,10 +38,10 @@ import styles from "@/app/layout.module.css";
 import { auth } from "@/authentication";
 import { isAdminRole } from "@/constants/roles";
 import { peopleGridInitScript } from "@/constants/people-grid";
-import { COLOR_THEMES } from "@/constants/color-themes";
+import { COLOR_THEMES, LIGHT_CHROME_COLOR_THEMES } from "@/constants/color-themes";
 
 const appShellClassName =
-	"flex h-dvh min-h-0 flex-col overflow-hidden [background:var(--app-bg)] text-[var(--app-text)] print:block! print:h-auto! print:overflow-visible!";
+	"flex h-dvh min-h-0 flex-col overflow-hidden [background:var(--app-bg-image,none)_var(--app-bg-image-position,center)_/_cover_no-repeat,var(--app-bg)] text-[var(--app-text)] print:block! print:h-auto! print:overflow-visible!";
 
 const appDividerClassName =
 	"flex min-h-0 flex-[1_1_auto] flex-col items-stretch overflow-hidden print:block! print:h-auto! print:overflow-visible!";
@@ -103,10 +107,13 @@ const colorThemeInitScript = `
 
     if (isValidColorTheme) {
       document.documentElement.dataset.colorTheme = storedColorTheme;
-      return;
+    } else {
+      localStorage.setItem(key, document.documentElement.dataset.colorTheme || "default");
     }
 
-    localStorage.setItem(key, document.documentElement.dataset.colorTheme || "default");
+    if (${JSON.stringify(LIGHT_CHROME_COLOR_THEMES)}.includes(document.documentElement.dataset.colorTheme)) {
+      document.documentElement.dataset.chromeScheme = "light";
+    }
   } catch {}
 })();
 `;
@@ -126,6 +133,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			<body className="m-0 h-full overflow-hidden [background:var(--browser-chrome-bg,var(--app-bg))] print:h-auto print:overflow-visible">
 				<ToastProvider>
 					<ThemeStorageSync />
+					<ThemeCanvas />
 					<div className={appShellClassName}>
 						<PageChromeProvider>
 							<div className={appDividerClassName}>

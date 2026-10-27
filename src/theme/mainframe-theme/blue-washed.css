@@ -1,0 +1,203 @@
+/* Color theme: Blue Washed */
+html[data-color-theme="blue-washed"][data-theme="light"] {
+	/*
+	 * Mainframe hue knobs. System-blue page controls live in app-theme/styling-theme.css.
+	 *   --hue-page    page content area: bg, cards, borders, scrollbar
+	 *   --hue-chrome  top bar + nav rail: bg, nav states, icons, search, titles
+	 *   --hue-profile avatar indicator
+	 */
+	--hue-page: 214;
+	--hue-chrome: 216;
+	--hue-profile: var(--hue-chrome);
+
+	/* page canvas */
+	--page-bg: rgba(255, 255, 255, 0.2);
+	--action-target-bg: var(--app-bg);
+	--page-bg-hover: hsl(calc(var(--hue-page) - 10) 78% 97%);
+	--page-bg-border: hsl(var(--hue-chrome)100% 40% / 0.6);
+	--content-shadow: none;
+		/* specific to lightmode only because it derives modal hue from page slightly */
+		--page-surface-base: hsl(calc(var(--hue-page) - 10) 78% 98.5%);
+		/* text inside the page canvas */
+		--page-based-text: hsl(calc(var(--hue-chrome) - 10) 100% 29%);
+		--page-based-text-subtle: hsl(calc(var(--hue-chrome) - 10) 100% 39%);
+
+	/* page borders */
+	--table-row-border: hsl(calc(var(--hue-page) - 10) 100% 84.6%);
+	--table-row-border-hover: hsl(calc(var(--hue-page) - 10) 100% 76%);
+	--card-border: hsl(calc(var(--hue-page) - 10) 100% 84%);
+	--card-border-hover: hsl(calc(var(--hue-page) - 10) 100% 72%);
+
+	/* page bar */
+	--page-bar-border: hsl(var(--hue-chrome) 80% 40% / 0.3);
+	--page-bar-shadow: 0 4px 12px rgba(15, 23, 42, 0);
+		/* left-side controls: view tabs, master checkbox, selection menu */
+		--page-bar-button-bg: transparent;
+		--page-bar-button-border: transparent;
+		--page-bar-button-border-hover: transparent;
+		/* secondary buttons when the page bar is minimized and floats over content */
+		--page-bar-floating-button-bg: #ffffff;
+		--page-bar-floating-button-bg-hover: hsl(calc(var(--hue-page) - 10) 30% 97%);
+
+	/* page buttons + icons (top bar and page content) */
+	--page-icon-bg-hover: hsl(calc(var(--hue-chrome) - 10) 40% 89% / 0.7);
+	--page-icon-bg-active: hsl(calc(var(--hue-page) - 10) 30% 89%);
+	--page-button-bg-hover: hsl(var(--hue-chrome) 45% 45% / 0.12);
+	--page-button-cta: hsl(var(--hue-chrome) 50% 30%);
+	--page-button-cta-hover: hsl(var(--hue-chrome) 50% 36%);
+	--page-button-cta-text: #ffffff;
+		/* card overlay buttons */
+		--button-overlay-bg: hsl(calc(var(--hue-page) - 10) 80% 98%);
+		--button-overlay-bg-hover: hsl(calc(var(--hue-page) - 10) 60% 97%);
+		--button-overlay-shadow: 0 1px 3px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(15, 23, 42, 0.06);
+
+	/* page search + title select */
+	--page-input-bg: hsl(var(--hue-chrome) 45% 45% / 0.14);
+	--page-input-bg-hover: hsl(var(--hue-chrome) 45% 45% / 0.2);
+	--page-input-text: hsl(calc(var(--hue-chrome) - 10) 50% 33%);
+	--page-input-search: hsl(calc(var(--hue-chrome) - 10) 45% 41%);
+	--page-input-search-hover: hsl(calc(var(--hue-chrome) - 10) 60% 19%);
+	--page-input-search-hover-bg: hsl(var(--hue-chrome) 45% 45% / 0.26);
+	--title-select-bg: var(--page-input-bg);
+	--title-select-bg-hover: var(--page-input-bg-hover);
+	--title-select-text-open: #ffffff;
+	--page-select-text: var(--page-input-text);
+	--page-select-text-hover: hsl(calc(var(--hue-chrome) - 10) 60% 21%);
+
+	/* modal surface (hue comes from chrome) */
+	--modal-saturation: 30%;
+	--modal-lightness: 99%;
+
+	/* titles */
+	--app-title: hsl(calc(var(--hue-chrome) - 10) 100% 73%);
+	--app-brand: var(--nav-item-text);
+	--app-page-title: var(--app-brand);
+		/* page title color (hue comes from chrome complements) */
+		--title-lightness: 0.51;
+		--title-chroma: 0.16;
+		--title-complement: 0;
+		--title-hue-shift: -10;
+
+	/* chrome: top bar + nav rail surface */
+	--app-bg: hsl(calc(var(--hue-chrome) - 10) 100% 96%);
+	--app-theme: hsl(calc(var(--hue-chrome) - 10) 60% 97%);
+
+	/* nav rail */
+	--nav-active-bg: hsl(var(--hue-chrome) 100% 50% / 0.18);
+	--nav-hover-bg: hsl(var(--hue-chrome) 40% 40% / 0.08);
+	--nav-active-text: hsl(calc(var(--hue-chrome) - 10) 50% 25%);
+	--nav-hover-opened-bg: var(--app-bg);
+	--app-icon: hsl(calc(var(--hue-chrome) - 10) 40% 40.6%);
+	--nav-item-text: hsl(calc(var(--hue-chrome) - 10) 70% 40.6%);
+	--nav-label: var(--app-icon);
+
+	/* avatar */
+	--profile-indicator: hsl(var(--hue-profile) 30% 50%);
+	--profile-indicator-text: #ffffff;
+
+}
+
+
+html[data-color-theme="blue-washed"][data-theme="dark"] {
+	/*
+	 * Mainframe hue knobs. System-blue page controls live in app-theme/styling-theme.css.
+	 *   --hue-page    page content area: bg, cards, borders, scrollbar
+	 *   --hue-chrome  top bar + nav rail: bg, nav states, icons, search, titles
+	 *   --hue-profile avatar indicator
+	 */
+	--hue-page: 220;
+	--hue-chrome: 206;
+	--hue-profile: var(--hue-chrome);
+
+	/* page canvas */
+	--page-bg: rgba(5, 1, 91, 0.3);
+	--action-target-bg: var(--app-bg);
+	--page-bg-hover: hsl(var(--hue-page) 16% 15%);
+	--page-bg-border: hsl(calc(var(--hue-chrome) - 10) 55% 68% / 0.2);
+	--content-shadow: 0 0 24px rgba(255, 255, 255, 0);
+		/* text inside the page canvas */
+		--page-based-text: hsl(calc(var(--hue-chrome) - 10) 100% 97%);
+		--page-based-text-subtle: hsl(calc(var(--hue-chrome) - 10) 80% 85%);
+
+	/* page borders */
+	--table-row-border: hsl(var(--hue-page) 35% 24%);
+	--table-row-border-hover: hsl(var(--hue-page) 25% 32%);
+	--card-border: hsl(var(--hue-page) 45% 26%);
+	--card-border-hover: hsl(var(--hue-page) 45% 36%);
+
+	/* page bar */
+	--page-bar-border: hsl(calc(var(--hue-chrome) - 10) 80% 97% / 0.2);
+	--page-bar-shadow: 0 4px 12px rgba(0, 0, 0, 0);
+		/* left-side controls: view tabs, master checkbox, selection menu */
+		--page-bar-button-bg: transparent;
+		--page-bar-button-border: transparent;
+		--page-bar-button-border-hover: transparent;
+		/* secondary buttons when the page bar is minimized and floats over content */
+		--page-bar-floating-button-bg: hsl(var(--hue-page) 25% 12%);
+		--page-bar-floating-button-bg-hover: hsl(var(--hue-page) 28% 18%);
+
+	/* page buttons + icons (top bar and page content) */
+	--page-icon-bg-hover: hsl(var(--hue-chrome) 22% 18% / 0.7);
+	--page-icon-bg-active: hsl(var(--hue-page) 20% 26%);
+	--page-button-bg-hover: hsl(calc(var(--hue-chrome) - 10) 45% 83% / 0.14);
+	--page-bar-icon: hsl(calc(var(--hue-chrome) - 10) 70% 85%);
+	--page-button-cta: hsl(calc(var(--hue-chrome) - 10) 55% 85%);
+	--page-button-cta-hover: hsl(calc(var(--hue-chrome) - 10) 60% 79%);
+	--page-button-cta-text: hsl(var(--hue-chrome) 50% 12%);
+		/* card overlay buttons */
+		--button-overlay-bg: hsl(var(--hue-page) 60% 18%);
+		--button-overlay-bg-hover: hsl(var(--hue-page) 60% 24% / 0.95);
+		--button-overlay-shadow: none;
+
+	/* page search + title select */
+	--page-input-bg: hsl(calc(var(--hue-chrome) + 10) 70% 60% / 0.3);
+	--page-input-bg-hover: hsl(calc(var(--hue-chrome) - 10) 85% 97% / 0.18);
+	--page-input-text: hsl(calc(var(--hue-chrome) - 10) 60% 97%);
+	--page-input-search: hsl(calc(var(--hue-chrome) - 10) 50% 78%);
+	--page-input-search-hover: hsl(calc(var(--hue-chrome) - 10) 100% 97%);
+	--page-input-search-hover-bg: hsl(calc(var(--hue-chrome) - 10) 30% 97% / 0.28);
+	--title-select-bg: var(--page-input-bg);
+	--title-select-bg-hover: var(--page-input-bg-hover);
+	--title-select-text-open: hsl(var(--hue-chrome) 32% 8%);
+	--page-select-text: var(--page-input-text);
+	--page-select-text-hover: hsl(calc(var(--hue-chrome) - 10) 100% 95%);
+
+	/* modal surface (hue comes from chrome) */
+	--modal-saturation: 3%;
+	--modal-lightness: 10%;
+
+	/* titles */
+	--app-title: hsl(calc(var(--hue-chrome) - 10) 100% 78%);
+	--app-brand: var(--nav-item-text);
+	--app-page-title: var(--app-brand);
+		/* page title color (hue comes from chrome complements) */
+		--title-lightness: 0.94;
+		--title-chroma: 0.04;
+		--title-complement: 0;
+		--title-hue-shift: -10;
+
+	/* chrome: top bar + nav rail surface */
+	--app-bg: hsl(var(--hue-chrome) 100% 14%);
+	--app-theme: hsl(var(--hue-chrome) 32% 20%);
+
+	/* nav rail */
+	--nav-active-bg: hsl(calc(var(--hue-chrome) - 10) 100% 50% / 0.2);
+	--nav-hover-bg: hsl(var(--hue-chrome) 13% 50% / 0.22);
+	--nav-active-text: hsl(calc(var(--hue-chrome) - 10) 100% 95%);
+	--nav-hover-opened-bg: var(--app-bg);
+	--app-icon: hsl(calc(var(--hue-chrome) - 10) 60% 81%);
+	--nav-item-text: hsl(calc(var(--hue-chrome) - 10) 75% 93%);
+	--nav-label: hsl(calc(var(--hue-chrome) - 10) 45% 89%);
+
+	/* avatar */
+	--profile-indicator: hsl(var(--hue-profile) 32% 68%);
+	--profile-indicator-text: hsl(var(--hue-profile) 40% 14%);
+
+}
+
+/* top bar tools region */
+html[data-color-theme="blue-washed"] [data-chrome-region="tools"] {
+	--page-icon-text: var(--nav-item-text);
+	--page-icon-text-active: var(--nav-item-text);
+	--page-button-text-hover: var(--nav-item-text);
+}

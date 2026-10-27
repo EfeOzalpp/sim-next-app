@@ -169,6 +169,10 @@
     font-weight: 500;
   }
 
+  .ui-thursday-title {
+    font-size: 1.125rem;
+  }
+
   h4,
   h5,
   h6 {
@@ -222,6 +226,10 @@
     .mobile-top-page-title,
     .mobile-collapsed-page-title {
       font-size: 1.3rem;
+    }
+
+    .ui-thursday-title {
+      line-height: 1.45;
     }
   }
 }

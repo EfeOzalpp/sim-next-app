@@ -39,15 +39,11 @@ html[data-theme="light"] {
     --label-border: #cbd5e1;
     --label-text: var(--subtle-text);
 
-  /* chrome-derived titles (brand + page title) */
-  --title-lightness: 0.42;
-  --title-chroma: 0.09;
-
   /* scrollbar */
   --scrollbar-thumb: rgba(15, 23, 42, 0.15);
   --scrollbar-thumb-hover: rgba(15, 23, 42, 0.35);
-  --main-scrollbar-thumb: hsl(calc(var(--hue-chrome, 0) + 25) 20% 55%);
-  --main-scrollbar-thumb-hover: hsl(calc(var(--hue-chrome, 0) + 25) 20% 45%);
+  --main-scrollbar-thumb: hsl(calc(var(--hue-chrome, 0) + 25) 5% 55%);
+  --main-scrollbar-thumb-hover: hsl(calc(var(--hue-chrome, 0) + 25) 5% 45%);
   --modal-scrollbar-thumb: rgba(15, 23, 42, 0.24);
   --modal-scrollbar-thumb-hover: rgba(15, 23, 42, 0.38);
 
@@ -163,6 +159,7 @@ html[data-theme="light"] {
   --page-bar-icon: hsl(var(--hue-accent) 30% 30%);
   --page-bar-icon-bg-hover: var(--page-icon-bg-hover);
   --page-bar-icon-bg-active: var(--page-button-bg-active);
+  --page-bar-button-bg-hover: hsl(var(--hue-chrome) 25% 80% / 0.1);
   --page-bar-icon-text-active: hsl(var(--hue-accent) 40% 15%);
   --page-bar-label: hsl(var(--hue-accent) 50% 25%);
   --page-bar-label-secondary: hsl(var(--hue-accent) 20% 40%);
@@ -179,7 +176,7 @@ html[data-theme="light"] {
   --button-delete-overlay-text: var(--action-delete-text);
 
 /* modal's first depth background color, also is master for the primitives in that layer */
-  --modal-surface: hsl(var(--hue-chrome, 0) 30% 99%);
+  --modal-surface: hsl(var(--hue-chrome, 0) var(--modal-saturation, 30%) var(--modal-lightness, 99%));
     /* (optional= that it has an hover state */
     --modal-surface-hover: hsl(from var(--modal-surface) h s calc(l * 0.95));
     /* modal's border */
@@ -406,6 +403,44 @@ html[data-theme="dark"] .modal-surface {
   --focus-ring: hsl(from var(--modal-surface) h s calc(l * 4.5));
 }
 
+/* light chrome in dark mode: chrome surfaces keep their light-mode controls */
+html[data-theme="dark"][data-chrome-scheme="light"] [data-chrome-surface] {
+  color-scheme: light;
+  --focus-ring: #1e1e1e;
+  --app-text: #0e1217;
+  --subtle-text: #333f4e;
+  --content-muted: #64748b;
+  --label-text: var(--subtle-text);
+
+  --page-button-text: #0f172a;
+  --page-button-text-hover: #020617;
+  --page-view-bg-hover: hsl(var(--hue-accent) 40% 30% / 0.1);
+  --page-button-bg-active: hsl(var(--hue-accent) 40% 30% / 0.16);
+  --page-button-border: hsl(var(--hue-accent) 30% 25% / 0.2);
+  --page-button-border-hover: hsl(var(--hue-accent) 30% 25% / 0.35);
+  --page-button-bg-hover: hsl(var(--hue-chrome) 25% 80% / 0.1);
+  --page-icon-bg-hover: hsl(var(--hue-chrome) 40% 50% / 0.14);
+  --page-icon-bg-active: hsl(var(--hue-page) 30% 86%);
+  --page-checkbox-border: #94a3b8;
+
+  --page-bar-icon: hsl(var(--hue-accent) 30% 30%);
+  --page-bar-icon-text-active: hsl(var(--hue-accent) 40% 15%);
+  --page-bar-label: hsl(var(--hue-accent) 50% 25%);
+  --page-bar-label-secondary: hsl(var(--hue-accent) 20% 40%);
+  --page-bar-button-bg-hover: hsl(var(--hue-chrome) 25% 80% / 0.1);
+
+  --page-button-cta: hsl(var(--hue-accent) 15% 22%);
+  --page-button-cta-hover: hsl(var(--hue-accent) 18% 26%);
+  --page-button-cta-text: #ffffff;
+  --button-cta-shadow: 0 1px 1px rgba(15, 23, 42, 0.16), 0 1px 3px -1px rgba(15, 23, 42, 0.12);
+
+  --action-delete-text: #ba5353;
+  --action-delete-text-hover: #b33131;
+  --action-delete-bg-hover: #f0cccc;
+  --action-delete-border: var(--action-delete-text);
+  --action-delete-border-hover: #d09f9f;
+}
+
 .modal-surface :is(.input-field, .input-affix-wrapper, .select-trigger:not(.btn)) {
   outline: none;
   min-height: 2.5rem;
@@ -431,15 +466,11 @@ html[data-theme="dark"] {
     --label-border: #343434;
     --label-text: #efefef;
 
-  /* chrome-derived titles (brand + page title) */
-  --title-lightness: 0.84;
-  --title-chroma: 0.09;
-
   /* scrollbar */
   --scrollbar-thumb: rgba(255, 255, 255, 0.35);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.55);
-  --main-scrollbar-thumb: hsl(calc(var(--hue-chrome, 0) + 25) 20% 55%);
-  --main-scrollbar-thumb-hover: hsl(calc(var(--hue-chrome, 0) + 25) 20% 65%);
+  --main-scrollbar-thumb: hsl(calc(var(--hue-chrome, 0) + 25) 5% 55%);
+  --main-scrollbar-thumb-hover: hsl(calc(var(--hue-chrome, 0) + 25) 5% 65%);
 
   /* modal backdrop dim */
   --scrim: rgba(0, 0, 0, 0.45);
@@ -551,6 +582,7 @@ html[data-theme="dark"] {
   --page-bar-icon: hsl(var(--hue-accent) 52% 85%);
   --page-bar-icon-bg-hover: var(--page-icon-bg-hover);
   --page-bar-icon-bg-active: var(--page-button-bg-active);
+  --page-bar-button-bg-hover: hsl(var(--hue-chrome) 25% 80% / 0.1);
   --page-bar-icon-text-active: #ffffff;
   --page-bar-label: hsl(var(--hue-accent) 45% 90%);
   --page-bar-label-secondary: hsl(var(--hue-accent) 25% 80%);
@@ -558,7 +590,7 @@ html[data-theme="dark"] {
 
 /* modal based */
   --modal-master: hsl(0, 0%, 11%);
-  --modal-surface: hsl(from var(--page-bg) var(--hue-chrome, 0) 18% calc(l * 0.85) / 1);
+  --modal-surface: hsl(var(--hue-chrome, 0) var(--modal-saturation, 18%) var(--modal-lightness, 8.5%));
     /* (optional= that it has an hover state */
     --modal-surface-hover: hsl(from var(--modal-surface) h s calc(l * 1.5));
     /* modal's border */
