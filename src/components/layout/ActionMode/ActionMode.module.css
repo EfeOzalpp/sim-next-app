@@ -31,7 +31,7 @@
 	position: relative;
 	z-index: 270;
 	/* Cover the scrim even when a target has a translucent hover or inline open-state background. */
-	background-color: hsl(from var(--page-bg) h s l / 1) !important;
+	background-color: var(--action-target-bg, hsl(from var(--page-bg) h s l / 1)) !important;
 }
 
 /* Paint above nested surfaces so every action target gets the same tint. */

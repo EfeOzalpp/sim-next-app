@@ -108,6 +108,11 @@
 		overflow-y: auto;
 	}
 
+	.contentDivider > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]),
+	.contentDivider > [data-page-frame] > [data-page-content] > [data-full-bleed-content]:not([data-action-mode-backdrop]) {
+		overflow: visible;
+	}
+
 	.contentDivider > [data-page-frame] {
 		height: 100%;
 	}

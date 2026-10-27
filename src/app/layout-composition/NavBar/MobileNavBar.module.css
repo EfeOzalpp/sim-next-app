@@ -2,7 +2,6 @@
 	/* Top bar: hamburger + SIM brand, always visible */
 	.topBar {
 		--mobile-chrome-collapse: 0;
-		--mobile-chrome-expanded-height: 90px;
 
 		display: flex;
 		flex-direction: column;
@@ -48,6 +47,11 @@
 		margin-left: auto;
 	}
 
+	.menuControls :global(.btn-icon) > :first-child {
+		width: 1.5rem;
+		height: 1.5rem;
+	}
+
 	.searchSlot {
 		flex: none;
 	}
@@ -78,121 +82,18 @@
 		min-width: 0;
 	}
 
-	.collapsedIdentity {
-		display: none;
-		min-width: 0;
-		padding-left: 1rem;
-	}
-
 	.topTitleSlot {
 		flex: 1 1 0%;
 		min-width: 0;
 		padding-left: 1.8rem;
 	}
 
-	.topBar[data-mobile-chrome-collapsed="true"] .collapsedIdentity {
-		display: flex;
-		flex: 1 1 0%;
-		align-items: center;
-		gap: 0.25rem;
-	}
-
-	.topBar:has([data-mobile-title-only]) :is(.collapsedIdentity, .menuActions) {
+	.topBar:has([data-mobile-title-only]) [data-mobile-page-chrome] {
 		display: none;
 	}
 
 	.topBar:has([data-mobile-title-only]) .menuLogoFilter {
 		padding-bottom: 0;
-	}
-
-	.menuActions {
-		--mobile-chrome-compact-height: 0rem;
-		position: relative;
-		display: flex;
-		gap: 0.5rem;
-		width: 100%;
-		min-width: 0;
-		align-items: flex-start;
-		height: calc((1 - var(--mobile-chrome-collapse)) * var(--mobile-chrome-expanded-height) + var(--mobile-chrome-collapse) * var(--mobile-chrome-compact-height));
-		flex: none;
-		padding-inline: 0.4rem;
-		min-height: 0;
-		overflow-x: auto;
-		overflow-y: hidden;
-		scrollbar-width: none;
-		box-sizing: border-box;
-	}
-
-	.menuActions::-webkit-scrollbar {
-		display: none;
-	}
-
-	.menuActions:has(.compactTools:not(:empty), .pageActionsSlot:not(:empty), .compactPageActions:not(:empty)) {
-		--mobile-chrome-compact-height: 3rem;
-	}
-
-	.expandedActions {
-		position: absolute;
-		top: 0;
-		inset-inline: 1rem;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		padding-bottom: 0.6rem;
-		opacity: calc(1 - var(--mobile-chrome-collapse));
-	}
-
-	.compactTools,
-	.compactPageActions {
-		display: none;
-		flex: 0 0 auto;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.topBar[data-mobile-chrome-collapsed="true"] :is(.compactTools, .compactPageActions):not(:empty) {
-		display: flex;
-	}
-
-	.compactPageActions {
-		margin-inline-start: auto;
-	}
-
-	.pageIdentity {
-		display: flex;
-		flex: 1 1 auto;
-		flex-direction: column;
-		min-width: 0;
-	}
-
-	.pageTitleSlot {
-		min-width: 0;
-		padding-left: 0.8rem;
-		text-align: left;
-	}
-
-	.pageStatusSlot {
-		display: flex;
-		align-items: center;
-		min-width: 0;
-		height: 2.375rem;
-	}
-
-	.pageActionsSlot {
-		display: flex;
-		flex: none;
-		align-items: center;
-		gap: 0.5rem;
-	}
-
-	.pageStatusSlot:empty,
-	.pageActionsSlot:empty {
-		display: none;
-	}
-
-	.topBar[data-mobile-chrome-collapsed="true"] .expandedActions {
-		visibility: hidden;
 	}
 
 	.menuButton {

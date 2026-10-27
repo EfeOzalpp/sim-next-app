@@ -187,14 +187,14 @@ export default function ProductionsCollapse({ productions, isFirst, isLast }: Pr
           trigger: (
             <>
               <span className="flex min-w-0 flex-1 items-center gap-3 min-[769px]:hidden">
-                <span className={chevronClassName} aria-hidden="true" />
-                <span className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className={clsx(chevronClassName, styles.mobileChevron)} aria-hidden="true" />
+                <span className={clsx("flex min-w-0 flex-1 flex-col gap-2", styles.mobileText)}>
                   <span className="flex min-w-0 items-center justify-between gap-2">
                     {p.date && <DateLabel date={p.date} />}
                     {p.calendarDate && <ThursdayDateIndicator date={p.calendarDate} />}
                   </span>
                   <h3
-                    className="m-0 w-full break-words text-[var(--app-text)]"
+                    className="ui-thursday-title m-0 w-full break-words text-[var(--app-text)]"
                     title={p.name}
                   >
                     {p.name}
@@ -210,7 +210,7 @@ export default function ProductionsCollapse({ productions, isFirst, isLast }: Pr
                   {p.date && <DateLabel date={p.date} />}
                 </span>
                 <h3
-                  className="m-0 min-w-0 flex-1 self-center truncate text-[var(--app-text)]"
+                  className="ui-thursday-title m-0 min-w-0 flex-1 self-center truncate text-[var(--app-text)]"
                   title={p.name}
                 >
                   {p.name}

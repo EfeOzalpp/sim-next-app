@@ -113,7 +113,7 @@ export default function ThursdayGridCard({
 					<ThursdayDateIndicator date={calendarDate} />
 				</span>
 			</div>
-			<Link href={href} scroll={false} className="flex h-full min-h-36 flex-col gap-4 px-4 pt-3 max-[768px]:gap-1 max-[768px]:px-0 max-[768px]:pt-0 no-underline">
+			<Link href={href} scroll={false} className="flex h-full min-h-36 flex-col gap-4 px-4 pt-3 max-[768px]:gap-2 max-[768px]:px-0 max-[768px]:pt-0 no-underline">
 				<div className="flex min-w-0 items-center gap-3 min-[769px]:pr-28">
 					<span className="relative z-[2] flex flex-none items-center">
 						<ThursdayCheckbox
@@ -123,17 +123,17 @@ export default function ThursdayGridCard({
 						/>
 					</span>
 					<DateLabel date={date} />
+					<span className="flex min-[769px]:hidden">
+						<ThursdayDateIndicator date={calendarDate} />
+					</span>
 				</div>
-				<h3 className="m-0 min-w-0 max-[768px]:break-words max-[768px]:pl-3 text-[var(--app-text)]" title={name}>
+				<h3 className="ui-thursday-title m-0 min-w-0 max-[768px]:break-words max-[768px]:pl-3 text-[var(--app-text)]" title={name}>
 					{name}
 				</h3>
-				<span className="empty:hidden min-[769px]:hidden max-[768px]:pl-3">
-					<ThursdayDateIndicator date={calendarDate} />
-				</span>
 				{isEmpty ? (
 					<div className="ui-note mt-auto max-[768px]:mt-0 max-[768px]:pl-3 pb-4 text-[var(--content-muted)]">Empty</div>
 				) : (
-					<div className="ui-small mt-auto max-[768px]:mt-0 max-[768px]:pl-3 flex flex-wrap items-center gap-x-3 gap-y-1 pb-4 text-[var(--subtle-text)]">
+					<div className="ui-small mt-auto max-[768px]:mt-0 max-[768px]:pl-3 flex flex-wrap items-center gap-x-3 gap-y-1 max-[768px]:gap-y-2.5 pb-4 text-[var(--subtle-text)]">
 						<span>{productionCount} prod.</span>
 						<span>{presentationCount} pres.</span>
 						<ThursdayProducerAvatarStack producerCount={producerCount} producerPreviews={producerPreviews} />

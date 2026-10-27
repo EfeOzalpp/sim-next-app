@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import clsx from "clsx";
 import { usePathname } from "next/navigation";
 import type { Session } from "next-auth";
@@ -8,7 +8,8 @@ import { Button } from "@/components/button";
 import { MaskIcon } from "@/theme/MaskIcon";
 import { COLLAPSED_THRESHOLD, usePageChrome } from "@/components/layout/PageChrome";
 import { PageChromeSlot } from "@/components/layout/PageChrome/slots";
-import { MobileOnly, useIsMobile } from "@/components/layout/breakpoints";
+import { MobileOnly } from "@/components/layout/breakpoints";
+import MobilePageBar, { MobilePageIdentity } from "@/components/layout/PageBar/MobilePageBar";
 import NavButtonLink from "@/app/layout-composition/NavBar/links/NavButtonLink";
 import UserAccountLink from "@/app/layout-composition/NavBar/links/UserAccountLink";
 import ThemeSwitch from "@/app/layout-composition/NavBar/theme/ThemeSwitch";
@@ -16,7 +17,6 @@ import ColorThemePopover from "@/app/layout-composition/NavBar/theme/ColorThemeP
 import SimHistoryLink from "@/app/layout-composition/NavBar/links/SimHistoryLink";
 import navStyles from "@/app/layout-composition/NavBar/NavItems.module.css";
 import styles from "@/app/layout-composition/NavBar/MobileNavBar.module.css";
-import chromeStyles from "@/components/layout/PageChrome/PageChrome.module.css";
 
 const externalLinks = [
 	{ href: "https://massartsim.org/", label: "Website" },
@@ -30,26 +30,10 @@ interface MobileNavBarProps {
 
 export default function MobileNavBar({ isAdmin, user }: MobileNavBarProps) {
 	const [isOpen, setIsOpen] = useState(false);
-	const isMobile = useIsMobile();
 	const pathname = usePathname();
 	const { collapseProgress, isCollapsed } = usePageChrome();
-	const expandedActionsRef = useRef<HTMLDivElement>(null);
-	const [expandedActionsHeight, setExpandedActionsHeight] = useState(90);
 	const rowProgress = Math.min(1, collapseProgress / COLLAPSED_THRESHOLD);
-	const pageChromeStyle = {
-		"--mobile-chrome-collapse": rowProgress,
-		"--mobile-chrome-expanded-height": `${expandedActionsHeight}px`,
-	} as CSSProperties;
-
-	useLayoutEffect(() => {
-		const expandedActions = expandedActionsRef.current;
-		if (!expandedActions || isCollapsed) return;
-		const measure = () => setExpandedActionsHeight(expandedActions.getBoundingClientRect().height);
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(expandedActions);
-		return () => observer.disconnect();
-	}, [isCollapsed]);
+	const pageChromeStyle = { "--mobile-chrome-collapse": rowProgress } as CSSProperties;
 
 	useEffect(() => {
 		setIsOpen(false);
@@ -59,6 +43,7 @@ export default function MobileNavBar({ isAdmin, user }: MobileNavBarProps) {
 		<>
 			<div
 				className={styles.topBar}
+				data-chrome-surface
 				style={pageChromeStyle}
 				data-mobile-chrome-collapsed={isCollapsed || undefined}
 			>
@@ -75,33 +60,14 @@ export default function MobileNavBar({ isAdmin, user }: MobileNavBarProps) {
 					<span className={`${styles.brand} brand-text`}>SIM</span>
 					{/* PageChrome portals mobile page identity/scope into these slots. */}
 					<PageChromeSlot id="mobile-page-top-title-slot" className={styles.topTitleSlot} />
-					<div className={styles.collapsedIdentity}>
-						<div className={styles.pageIdentity}>
-							<PageChromeSlot id="mobile-page-collapsed-title-slot" className={styles.pageTitleSlot} />
-							<PageChromeSlot id="mobile-page-collapsed-status-slot" className={styles.pageStatusSlot} />
-						</div>
-					</div>
+					<MobilePageIdentity />
 					<div className={styles.menuControls} data-chrome-region="tools">
 						<PageChromeSlot id="mobile-page-filter-slot" className={styles.pageFilterSlot} />
 						<PageChromeSlot id="mobile-page-search-slot" className={styles.searchSlot} />
 					</div>
 					</div>
 				</div>
-				<div className={styles.menuActions}>
-					<div ref={expandedActionsRef} className={styles.expandedActions} inert={isCollapsed || undefined}>
-					<div className={styles.pageIdentity}>
-						<PageChromeSlot id="mobile-page-title-slot" className={styles.pageTitleSlot} />
-						<PageChromeSlot id="mobile-page-status-slot" className={styles.pageStatusSlot} />
-					</div>
-					<PageChromeSlot id="mobile-page-actions-slot" className={clsx(styles.pageActionsSlot, chromeStyles.compactActions)} data-button-compact />
-					</div>
-					{isMobile && (
-						<>
-							<PageChromeSlot id="mobile-page-bar-tools" className={styles.compactTools} />
-							<PageChromeSlot id="mobile-page-bar-actions" className={clsx(styles.compactPageActions, chromeStyles.compactActions)} data-button-compact />
-						</>
-					)}
-				</div>
+				<MobilePageBar />
 			</div>
 
 			{isOpen && (

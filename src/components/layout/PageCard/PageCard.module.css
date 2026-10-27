@@ -27,13 +27,13 @@
 		position: relative;
 		margin-right: var(--page-gutter);
 		gap: 0;
-		box-shadow: var(--content-shadow);
 	}
 
 	.root[data-page-surface],
 	.root [data-page-surface] {
 		border: 1px solid var(--page-bg-border);
 		border-bottom: 0;
+		box-shadow: var(--content-shadow);
 	}
 
 	.padded {

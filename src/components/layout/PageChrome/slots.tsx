@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 
 export const pageChromeSlotIds = {
 	desktopTitle: "page-chrome-title-slot",
@@ -43,12 +43,15 @@ export function PageChromeSlotsProvider({ children }: { children: ReactNode }) {
 	const register = useCallback((id: PageChromeSlotId, node: HTMLDivElement) => {
 		setTargets((current) => current[id] === node ? current : { ...current, [id]: node });
 		return () => {
-			setTargets((current) => {
-				// A departing route must not unregister a newer host for the same slot.
-				if (current[id] !== node) return current;
-				const next = { ...current };
-				delete next[id];
-				return next;
+			queueMicrotask(() => {
+				if (node.isConnected) return;
+				setTargets((current) => {
+					// A departing route must not unregister a newer host for the same slot.
+					if (current[id] !== node) return current;
+					const next = { ...current };
+					delete next[id];
+					return next;
+				});
 			});
 		};
 	}, []);
@@ -58,9 +61,11 @@ export function PageChromeSlotsProvider({ children }: { children: ReactNode }) {
 
 export function PageChromeSlot({ id, ...props }: Omit<ComponentPropsWithoutRef<"div">, "id" | "children"> & { id: PageChromeSlotId }) {
 	const { register } = useSlotRegistry();
+	const registerRef = useRef(register);
+	registerRef.current = register;
 	const ref = useCallback((node: HTMLDivElement | null) => {
-		if (node) return register(id, node);
-	}, [id, register]);
+		if (node) return registerRef.current(id, node);
+	}, [id]);
 	return <div {...props} id={id} ref={ref} />;
 }
 

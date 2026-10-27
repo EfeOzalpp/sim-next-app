@@ -35,16 +35,17 @@ export default function PageBar() {
 	return (
 		<div
 			className={styles.root}
+			data-chrome-surface
 			data-page-scrolled={hasScrolled || undefined}
 			data-minimized={isCompact || undefined}
 			data-button-compact={isCompact || undefined}
 		>
 			<div className={styles.actionsRow}>
-				<PageChromeSlot id="page-bar-tools" className={styles.tools} />
-				<PageChromeSlot id="page-bar-status" className={styles.status} />
+				<PageChromeSlot id="page-bar-tools" className={clsx(styles.tools, styles.controls)} />
+				<PageChromeSlot id="page-bar-status" className={clsx(styles.status, styles.controls)} />
 				<PageChromeSlot id="page-bar-actions" className={clsx(styles.actions, isCompact && chromeStyles.compactActions)} data-button-compact={isCompact || undefined} />
 			</div>
-			<PageChromeSlot id="page-bar-tabs" className={styles.tabs} />
+			<PageChromeSlot id="page-bar-tabs" className={clsx(styles.tabs, styles.controls)} />
 			<div className={styles.spacer} />
 			<Button
 				surface="page"

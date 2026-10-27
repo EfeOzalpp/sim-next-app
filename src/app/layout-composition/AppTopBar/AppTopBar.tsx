@@ -36,7 +36,7 @@ export default function AppTopBar({ user }: AppTopBarProps) {
 	};
 
 	return (
-		<header className={styles.root} aria-label="Page header">
+		<header className={styles.root} aria-label="Page header" data-chrome-surface>
 			<div className={styles.leadGroup}>
 				<div className={styles.leading}>
 					<div className={styles.menuCell}>

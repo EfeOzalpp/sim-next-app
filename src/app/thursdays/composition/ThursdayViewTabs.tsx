@@ -39,7 +39,7 @@ export default function ThursdayViewTabs({ thursdayIds, activeView }: { thursday
 	}
 
 	const controls = (
-		<div className={clsx(styles.tabs, isMobile && styles.chromeTabs, inBar && styles.barTabs, "group print:hidden")}>
+		<div className={clsx(styles.tabs, isMobile && styles.chromeTabs, inBar && styles.barTabs, (isMobile || inBar) && styles.chromeControls, "group print:hidden")}>
 			<div className={styles.masterCheckbox}>
 				<ThursdayCheckbox
 					checked={allSelected}

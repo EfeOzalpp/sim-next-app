@@ -4,8 +4,20 @@
 	}
 
 	.header {
+		position: relative;
 		display: grid;
 		grid-template-columns: 2.5rem minmax(0, 1fr);
+	}
+
+	.mobileChevron {
+		position: absolute;
+		top: 50%;
+		left: 2.75rem;
+		translate: 0 -50%;
+	}
+
+	.mobileText {
+		margin-left: 2rem;
 	}
 
 	.trigger {
@@ -16,7 +28,7 @@
 
 	.checkbox {
 		grid-column: 1;
-		grid-row: 1;
+		grid-row: 1 / span 2;
 		width: 2.5rem;
 		padding-left: 0;
 	}
