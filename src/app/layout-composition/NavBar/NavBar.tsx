@@ -19,7 +19,7 @@ interface NavBarProps {
 }
 
 const externalLinks = [
-	{ href: "https://massartsim.org/", label: "Website" },
+	{ href: "https://massartsim.org/quick-simlinks/", label: "SIM links" },
 	{ href: "https://massartsim.org/courses/", label: "Courses" },
 ];
 
@@ -49,17 +49,11 @@ export default async function NavBar({ session: initialSession }: NavBarProps) {
 					</div>
 				</div>
 				<div className="flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2  pt-4">
-					<div className={`${itemStyles.externalMarker} ${styles.inset}`}>
-						<span className={`${itemStyles.externalMarkerButton} rounded-md bg-transparent text-[var(--app-icon)]`}>
-							<span className={`${itemStyles.navIcon} ${itemStyles.assetIcon} ${itemStyles.linkIcon} ${styles.collapsedRelatedIcon}`} aria-hidden="true" />
-							<span className={`${itemStyles.navLabel} ui-label`}>Related</span>
-						</span>
-					</div>
 					{/* This list (not navButtonList) grows over time - fills the room left between navButtonList and the footer, scrolls once it exceeds that. */}
 					<NavScrollArea>
 						<div className={`${itemStyles.externalLinkList} ${styles.externalLinks}`}>
 							<div className={`${itemStyles.navItemContent} ${itemStyles.externalGroupLabel}`}>
-								<span className={`${itemStyles.navLabel} ui-label`}>SIM links</span>
+								<span className={`${itemStyles.navLabel} ui-label`}>Info</span>
 							</div>
 							{externalLinks.map((link) => (
 								<Button

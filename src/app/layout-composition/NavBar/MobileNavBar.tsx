@@ -19,7 +19,7 @@ import navStyles from "@/app/layout-composition/NavBar/NavItems.module.css";
 import styles from "@/app/layout-composition/NavBar/MobileNavBar.module.css";
 
 const externalLinks = [
-	{ href: "https://massartsim.org/", label: "Website" },
+	{ href: "https://massartsim.org/quick-simlinks/", label: "SIM links" },
 	{ href: "https://massartsim.org/courses/", label: "Courses" },
 ];
 
@@ -110,14 +110,9 @@ export default function MobileNavBar({ isAdmin, user }: MobileNavBarProps) {
 						</div>
 
 						<div className={clsx(styles.relatedLinks, "flex w-full min-w-0 flex-col gap-2 pt-4")}>
-							<div className={navStyles.externalMarker}>
-								<span className={`${navStyles.externalMarkerButton} rounded-md bg-transparent text-[var(--app-icon)]`}>
-									<span className={`${navStyles.navLabel} ui-label`}>Related</span>
-								</span>
-							</div>
 							<div className={navStyles.externalLinkList}>
 								<div className={`${navStyles.navItemContent} ${navStyles.externalGroupLabel}`}>
-									<span className={`${navStyles.navLabel} ui-label`}>SIM links</span>
+									<span className={`${navStyles.navLabel} ui-label`}>Info</span>
 								</div>
 								{externalLinks.map((link) => (
 									<Button
