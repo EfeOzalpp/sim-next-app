@@ -1,8 +1,8 @@
-// src/scene-canvas/ground-shapes/far-forest/index.ts
+// src/scene-canvas/ground-shapes/forest/index.ts
 
 import { mixRgb, pick, seeded01, type RGB } from "../../modifiers/index";
 import type { ShapeCanvas } from "../../shapes/types";
-import type { ResolvedFarForest } from "../types";
+import type { ResolvedForest } from "../types";
 import { drawFarTree } from "./draw-tree";
 import { jitterTiers } from "./jitter";
 import { paintTreeGrounding } from "./grounding";
@@ -35,9 +35,11 @@ function colorsAtDepth(depth: number, darkMode: boolean): FarTreeColors {
 }
 
 // Placeholder: `count` trees spread along the line, to be replaced by the placed forest.
-export function paintFarForest(p: ShapeCanvas, forest: ResolvedFarForest, y: (row: number) => number, darkMode = false) {
+export function paintForest(p: ShapeCanvas, forest: ResolvedForest, y: (row: number) => number, darkMode = false) {
   const set = TREE_SETS[forest.trees];
-  const colors = colorsAtDepth(forest.depth, darkMode);
+  const palette = colorsAtDepth(forest.depth, darkMode);
+  const snow = (darkMode ? forest.darkSnowColor ?? forest.snowColor : forest.snowColor) ?? palette.snow;
+  const colors = { ...palette, snow };
   const size = (forest.size ?? set.size) * p.height;
   const line = forest.line.map((pt) => ({ x: pt.x, y: y(pt.row) }));
   const trees = Array.from({ length: forest.count }, (_, i) => {
@@ -47,17 +49,24 @@ export function paintFarForest(p: ShapeCanvas, forest: ResolvedFarForest, y: (ro
     const along = (i + 0.5 + (rand("gap") - 0.5) * 0.95) / forest.count;
     const at = pointAlong(line, along);
     const tiers = jitterTiers(variant, forest.seed, i);
-    return { at, tiers, variant, lean, size: size * (variant.scale ?? 1), bark: rand("bark"), base: rand("trunk-base"), soft: rand("trunk-soft") < 0.45, grounding: rand("grounding") };
+    const buriedCanopy = forest.trees === "mid" && rand("buried-canopy") < 0.35;
+    if (buriedCanopy && tiers.length) {
+      // Extend the lowest boughs down to the snow without moving their apex or the upper tiers.
+      tiers[0] = { ...tiers[0], h: tiers[0].h + tiers[0].base, base: 0 };
+    }
+    const trunk = buriedCanopy ? undefined : variant.trunk;
+    return { at, tiers, trunk, buriedCanopy, lean, size: size * (variant.scale ?? 1), bark: rand("bark"), base: rand("trunk-base"), soft: rand("trunk-soft") < 0.45, grounding: rand("grounding") };
   });
   // All contact shadows go behind the trees, so they cannot darken a neighboring trunk.
   if (forest.trees === "mid") {
     for (const tree of trees) {
-      const buried = (tree.variant.trunk?.h ?? 0) * tree.size * (0.1 + tree.bark * 0.18);
-      paintTreeGrounding(p, tree.at.x, tree.at.y - buried, tree.size, tree.grounding, forest.depth, darkMode);
+      const buried = tree.buriedCanopy ? tree.size * 0.025 : (tree.trunk?.h ?? 0) * tree.size * (0.1 + tree.bark * 0.18);
+      const canopyWidth = tree.buriedCanopy ? tree.tiers[0].w * tree.size : 0;
+      paintTreeGrounding(p, tree.at.x, tree.at.y - buried, tree.size, tree.grounding, forest.depth, darkMode, canopyWidth);
     }
   }
   for (const tree of trees) {
-    drawFarTree(p, tree.tiers, colors, tree.at.x, tree.at.y, tree.size, tree.lean, tree.variant.trunk, forest.trees === "mid", tree.bark, tree.base, tree.soft);
+    drawFarTree(p, tree.tiers, colors, tree.at.x, tree.at.y, tree.size, tree.lean, tree.trunk, forest.trees === "mid", tree.bark, tree.base, tree.soft, tree.buriedCanopy);
   }
 }
 

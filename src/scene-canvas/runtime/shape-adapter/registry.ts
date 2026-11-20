@@ -7,6 +7,7 @@ import type { ShapeRenderPass } from "../../modifiers/index";
 
 import { SHAPE_RENDER_PASSES, drawSun, drawTree } from "../../shapes/index";
 import { drawGroundLayer, type GroundLayerPayload } from "../../ground-shapes";
+import { drawLoneTreeItem, type LoneTreePayload } from "../../ground-shapes/tree";
 
 export interface DrawFn {
   (p: PLike, it: EngineFieldItem, rEff: number, opts: RuntimeShapeOptions): void;
@@ -49,5 +50,8 @@ export function createDefaultShapeRegistry(): ShapeRegistry {
       if (it.payload) drawGroundLayer(p2, it.payload as GroundLayerPayload, opts);
     }),
     tree: withCatalogPasses("tree", (p2, it, rEff, opts) => { drawTree(p2, it.x, it.y, rEff, opts); }),
+    loneTree: withCatalogPasses("loneTree", (p2, it, _rEff, opts) => {
+      if (it.payload) drawLoneTreeItem(p2, it.payload as LoneTreePayload, opts);
+    }),
   });
 }

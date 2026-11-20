@@ -1,7 +1,7 @@
 // src/scene-canvas/ground-shapes/fade.ts
 
-import { clamp01, type Bounds } from "./geometry";
-import { compositeOnto, offscreenContext } from "./offscreen";
+import { clamp01, type Bounds } from "./shared/geometry";
+import { compositeOnto, offscreenContext } from "./shared/offscreen";
 import type { GroundFade, GroundLineFade } from "./types";
 
 // Line fades here carry canvas pixels, not path units.
@@ -21,10 +21,14 @@ function fadeProfile(fade: Pick<GroundFade, "curve" | "stops">): ReadonlyArray<r
   });
 }
 
-// Keep-alpha along the fade's axis: 0 at a faded edge, easing to 1 across the fade zone.
+// Keep-alpha along the fade's axis: 1 - strength at a faded edge, easing to 1 across the fade zone.
 // left/right/both run across the visible width, top/bottom across the visible height.
 export function fadeGradient(ctx: CanvasRenderingContext2D, b: Bounds, fade: ScreenFade, invert: boolean, canvasW: number, canvasH: number) {
-  const a = (keep: number) => `rgba(0,0,0,${invert ? 1 - keep : keep})`;
+  const strength = clamp01(fade.strength ?? 1);
+  const a = (keep: number) => {
+    const removed = strength * (1 - keep);
+    return `rgba(0,0,0,${invert ? removed : 1 - removed})`;
+  };
   if ("from" in fade) {
     const g = ctx.createLinearGradient(fade.from.x, fade.from.y, fade.to.x, fade.to.y);
     for (const [t, keep] of fadeProfile(fade)) g.addColorStop(1 - clamp01(t), a(clamp01(keep)));

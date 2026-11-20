@@ -6,8 +6,8 @@ import { rgbaCss } from "../modifiers/index";
 import type { RGB, SceneLightContext } from "../modifiers/index";
 import type { ShapeCanvas } from "../shapes/types";
 import { fadeGradient } from "./fade";
-import { clamp01, lerp, type Bounds } from "./geometry";
-import { compositeOnto, offscreenContext } from "./offscreen";
+import { clamp01, lerp, type Bounds } from "./shared/geometry";
+import { compositeOnto, offscreenContext } from "./shared/offscreen";
 import type { GroundLayerPayload } from "./types";
 
 // Copies of the outline that make up the `below` clip; more steps make its sides smoother.

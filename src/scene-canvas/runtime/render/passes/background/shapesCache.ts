@@ -2,7 +2,8 @@ import type {
   BackgroundAnchorContext,
   BackgroundSpec,
 } from "../../../../scene-rules/backgrounds";
-import { drawBgShape } from "../../../../bg-shapes";
+import { drawBgShape, type BgShapeSpec } from "../../../../bg-shapes";
+import { groundOpacityAt } from "../../../../ground-shapes/shared/opacity-cycle";
 import type { PLike } from "../../../p/makeP";
 import {
   clearOffscreenEntry,
@@ -12,45 +13,53 @@ import {
 } from "../../cache/offscreenCache";
 import { backgroundAnchorCacheKey } from "./anchors";
 
-// Static background shapes get their own layer so animated stars can sit behind them.
-export function createBgShapesCache() {
-  const cache = createOffscreenCache();
-  let cacheKey = "";
-  let lastSpec: BackgroundSpec | null = null;
+type ShapeGroup = {
+  cache: ReturnType<typeof createOffscreenCache>;
+  key: string;
+  shapes: BgShapeSpec[];
+  cycle?: BgShapeSpec["opacityCycle"];
+};
 
-  const drawBgShapesCached = function drawBgShapesCached(
+// Contiguous static shapes share a bitmap. A timed shape gets its own bitmap,
+// preserving painter order without rebaking its neighbors as opacity changes.
+export function createBgShapesCache() {
+  let groups: ShapeGroup[] = [];
+  let lastSpec: BackgroundSpec | null = null;
+  const clear = () => {
+    for (const group of groups) group.cache.clear();
+    groups = [];
+    lastSpec = null;
+  };
+  const drawBgShapesCached = function (
     p: PLike,
     spec: BackgroundSpec | null,
     anchors?: BackgroundAnchorContext,
     compositeAlpha = 1
   ) {
     if (!spec?.shapes?.length) return;
-
-    const { entry, targetChanged } = getOrCreateCanvasLayer(cache, p);
-    if (targetChanged) cacheKey = "";
-
-    const key = [String(p.width), String(p.height), backgroundAnchorCacheKey(anchors)].join("|");
-
-    if (key !== cacheKey || spec !== lastSpec) {
-      clearOffscreenEntry(entry);
-      const w = entry.bounds.w;
-      const h = entry.bounds.h;
-      const horizonY = h * (anchors?.visualHorizonK ?? 0.5);
+    if (spec !== lastSpec) {
+      clear();
       for (const shape of spec.shapes) {
-        drawBgShape({ ctx: entry.ctx, w, h, horizonY }, shape);
+        const previous = groups[groups.length - 1];
+        if (!shape.opacityCycle && previous && !previous.cycle) previous.shapes.push(shape);
+        else groups.push({ cache: createOffscreenCache(), key: "", shapes: [shape], cycle: shape.opacityCycle });
       }
-      cacheKey = key;
       lastSpec = spec;
     }
-
-    drawCanvasLayer(p, entry, compositeAlpha);
+    const key = [String(p.width), String(p.height), backgroundAnchorCacheKey(anchors)].join("|");
+    for (const group of groups) {
+      const { entry, targetChanged } = getOrCreateCanvasLayer(group.cache, p);
+      if (targetChanged) group.key = "";
+      if (key !== group.key) {
+        clearOffscreenEntry(entry);
+        const w = entry.bounds.w, h = entry.bounds.h;
+        const horizonY = h * (anchors?.visualHorizonK ?? 0.5);
+        for (const shape of group.shapes) drawBgShape({ ctx: entry.ctx, w, h, horizonY }, shape);
+        group.key = key;
+      }
+      const alpha = group.cycle ? groundOpacityAt(group.cycle, p.millis() / 1000) : 1;
+      drawCanvasLayer(p, entry, compositeAlpha * alpha);
+    }
   };
-
-  return Object.assign(drawBgShapesCached, {
-    clear() {
-      cache.clear();
-      cacheKey = "";
-      lastSpec = null;
-    },
-  });
+  return Object.assign(drawBgShapesCached, { clear });
 }

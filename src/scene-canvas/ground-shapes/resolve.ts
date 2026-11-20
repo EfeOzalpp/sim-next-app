@@ -2,9 +2,9 @@
 
 import type { GridMetrics } from "../grid-layout/gridMetrics";
 import type { PlacedItem } from "../scene-logic/types";
-import type { GroundBlowingSnowSpec, GroundFade, GroundFarForestSpec, GroundLayerPayload, GroundPuffSpec, ResolvedBlowingSnow, GroundRippleSpec, ResolvedPuff, ResolvedRipple, GroundLayerSpec, GroundLineFade, GroundPoint, GroundShadowSpot, ResolvedGroundPoint, ResolvedFarForest, ResolvedLineFade, ResolvedShadowSpot } from "./types";
+import type { GroundBlowingSnowSpec, GroundFade, GroundForestSpec, GroundLayerPayload, GroundPuffSpec, ResolvedBlowingSnow, ResolvedPuff, ResolvedRippleZone, GroundLayerSpec, GroundLineFade, GroundPoint, GroundShadowSpot, ResolvedGroundPoint, ResolvedForest, ResolvedLineFade, ResolvedShadowSpot } from "./types";
 
-function horizonRow(rowHeights: number[]) {
+export function horizonRow(rowHeights: number[]) {
   if (rowHeights.length < 1) return 0;
   return rowHeights.indexOf(Math.min(...rowHeights));
 }
@@ -13,7 +13,7 @@ function horizonRow(rowHeights: number[]) {
 function resolvePoints(points: readonly GroundPoint[], canvasW: number, h0: number): ResolvedGroundPoint[] {
   const path: ResolvedGroundPoint[] = [];
   points.forEach((pt, i) => {
-    const resolved: ResolvedGroundPoint = { x: pt.x * canvasW, row: h0 + pt.y, round: pt.round, smooth: pt.smooth };
+    const resolved: ResolvedGroundPoint = { x: pt.x * canvasW, row: h0 + pt.y, round: pt.round, smooth: pt.smooth, line: pt.line, soft: pt.soft };
     if (pt.curve === "smooth") {
       const prev = path[i - 1];
       if (prev) {
@@ -33,6 +33,7 @@ function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number): Res
     const pct = (v: number) => v / 100;
     return {
       kind: "stroke",
+      grow: spot.grow ?? true,
       path: resolvePoints(spot.path, canvasW, h0),
       height: pct(spot.height ?? 3),
       profile: spot.profile?.length
@@ -48,6 +49,8 @@ function resolveShadow(spot: GroundShadowSpot, canvasW: number, h0: number): Res
           : { start: spot.strength ?? 0.5, end: spot.strength ?? 0.5 },
       within: spot.within,
       flat: spot.flat === true,
+      color: spot.color,
+      darkColor: spot.darkColor,
     };
   }
   return {
@@ -71,7 +74,7 @@ function resolveFade(fade: GroundFade | GroundLineFade, canvasW: number, h0: num
   };
 }
 
-function resolveFarForest(forest: GroundFarForestSpec, canvasW: number, h0: number): ResolvedFarForest {
+function resolveForest(forest: GroundForestSpec, canvasW: number, h0: number): ResolvedForest {
   const { from, to, stops = [] } = forest.line;
   const at = (k: number, h: number) => ({
     x: (from.x + (to.x - from.x) * k) * canvasW,
@@ -85,6 +88,8 @@ function resolveFarForest(forest: GroundFarForestSpec, canvasW: number, h0: numb
     count: forest.count,
     seed: forest.seed ?? 0,
     trees: forest.trees ?? "far",
+    snowColor: forest.snowColor,
+    darkSnowColor: forest.darkSnowColor,
     depth: Math.max(0, Math.min(10, forest.depth ?? 0)),
     size: forest.size,
   };
@@ -95,26 +100,15 @@ const RIPPLE_DEFAULTS = {
   darkColor: { r: 176, g: 194, b: 236 },
 };
 
-function resolveRipple(ripple: GroundRippleSpec, canvasW: number, h0: number): ResolvedRipple {
+function resolvePuff(puff: GroundPuffSpec, canvasW: number, h0: number, zones: Map<string, ResolvedRippleZone>): ResolvedPuff {
+  const ripple = puff.zone ? zones.get(puff.zone.id) : undefined;
+  if (puff.zone && !ripple) throw new Error(`Unknown ripple zone "${puff.zone.id}" for puff emitter`);
   return {
-    path: resolvePoints(ripple.path, canvasW, h0),
-    side: ripple.side ?? "both",
-    reach: ripple.reach ?? 2,
-    lines: Math.max(1, Math.round(ripple.lines ?? 3)),
-    period: Math.max(0.5, (ripple.period ?? 7) / Math.max(0.05, ripple.speed ?? 1)),
-    dash: ripple.dash ?? [0.035, 0.03],
-    width: ripple.width ?? 0.35,
-    color: ripple.color ?? RIPPLE_DEFAULTS.color,
-    darkColor: ripple.darkColor ?? RIPPLE_DEFAULTS.darkColor,
-    alpha: ripple.alpha ?? 0.5,
-    seed: ripple.seed ?? 0,
-  };
-}
-
-function resolvePuff(puff: GroundPuffSpec, canvasW: number, h0: number): ResolvedPuff {
-  return {
-    path: resolvePoints(puff.path, canvasW, h0),
-    side: puff.side ?? "both",
+    zone: puff.zone && ripple ? { ...puff.zone, ripple } : undefined,
+    motion: puff.motion,
+    bursts: puff.bursts,
+    path: resolvePoints(puff.path ?? [], canvasW, h0),
+    side: puff.side ?? puff.zone?.side ?? "both",
     count: Math.max(1, Math.round(puff.count ?? 12)),
     life: Math.max(0.3, (puff.life ?? 3) / Math.max(0.05, puff.speed ?? 1)),
     drift: puff.drift ?? 0.4,
@@ -168,12 +162,32 @@ export function resolveGroundLayers(
 
   const h0 = horizonRow(metrics.rowHeights);
   const lastRow = metrics.rowHeights.length - 1;
+  // Resolve zones first so puff layers can refer to them regardless of painter order.
+  const zones = new Map<string, ResolvedRippleZone>();
+  for (const layer of layers) for (const zone of layer.rippleZones ?? []) {
+    if (zones.has(zone.id)) throw new Error(`Duplicate ripple zone "${zone.id}"`);
+    zones.set(zone.id, {
+      id: zone.id,
+      path: resolvePoints(zone.path, canvasW, h0),
+      lines: Math.max(2, Math.min(12, Math.round(zone.lines ?? 5))),
+      period: Math.max(0.5, zone.period ?? 18),
+      splashSec: Math.max(0.05, zone.splashSec ?? 1),
+      topAlpha: Math.max(0, Math.min(1, zone.topAlpha ?? 0.12)),
+      lengthPeriod: Math.max(0.5, zone.lengthPeriod ?? (zone.period ?? 18) * 1.4),
+      width: Math.max(0.01, zone.width ?? 0.18),
+      color: zone.color ?? RIPPLE_DEFAULTS.color,
+      darkColor: zone.darkColor ?? RIPPLE_DEFAULTS.darkColor,
+      alpha: Math.max(0, Math.min(1, zone.alpha ?? 0.35)),
+      seed: zone.seed ?? 0,
+      debugFill: zone.debugFill,
+    });
+  }
 
   return layers.flatMap((layer) => {
     // A layer that only carries animated effects needs no outline.
     const liveOnly =
       layer.path.length === 0 &&
-      ((layer.ripples?.length ?? 0) > 0 || (layer.puffs?.length ?? 0) > 0 || (layer.blowingSnow?.length ?? 0) > 0 || (layer.haze?.length ?? 0) > 0);
+      ((layer.rippleZones?.length ?? 0) > 0 || (layer.puffs?.length ?? 0) > 0 || (layer.blowingSnow?.length ?? 0) > 0 || (layer.haze?.length ?? 0) > 0);
     if (layer.path.length < 3 && !liveOnly) return [];
 
     const path = resolvePoints(layer.path, canvasW, h0);
@@ -183,13 +197,14 @@ export function resolveGroundLayers(
     // sort as near. It sorts at the horizon instead.
     const sortRow = layer.sortY !== undefined ? h0 + layer.sortY : Math.max(h0, ridge.row);
     const ridgeRow = Math.max(0, Math.min(lastRow, Math.floor(sortRow)));
-    const payload: GroundLayerPayload = { id: layer.id, path, fill: layer.fill, darkFill: layer.darkFill,
-      farForest: layer.farForest
-        ? ("line" in layer.farForest ? [layer.farForest] : layer.farForest)
-            .map((forest) => resolveFarForest(forest, canvasW, h0))
+    const payload: GroundLayerPayload = { id: layer.id, path, fill: layer.fill, darkFill: layer.darkFill, opacityCycle: layer.opacityCycle,
+      cutout: layer.cutout ? resolvePoints(layer.cutout, canvasW, h0) : undefined,
+      forest: layer.forest
+        ? ("line" in layer.forest ? [layer.forest] : layer.forest)
+            .map((forest) => resolveForest(forest, canvasW, h0))
         : undefined,
-      ripples: layer.ripples?.map((r) => resolveRipple(r, canvasW, h0)),
-      puffs: layer.puffs?.map((pf) => resolvePuff(pf, canvasW, h0)),
+      rippleZones: layer.rippleZones?.map(zone => zones.get(zone.id)!),
+      puffs: layer.puffs?.map((pf) => resolvePuff(pf, canvasW, h0, zones)),
       blowingSnow: layer.blowingSnow?.map((s) => resolveBlowingSnow(s, canvasW, h0)),
       haze: layer.haze?.map((haze) => ({ ...haze, center: { x: haze.center.x * canvasW, row: h0 + haze.center.y } })),
       shade: layer.shade !== false, fades: (layer.fade === undefined ? [] : Array.isArray(layer.fade) ? layer.fade : [layer.fade]).map((f) => resolveFade(f, canvasW, h0)),
@@ -213,7 +228,7 @@ export function resolveGroundLayers(
       })),
     };
 
-    return [{
+    const item: PlacedItem = {
       id: `groundLayer|${layer.id}`,
       shape: "groundLayer" as const,
       x: ridge.x,
@@ -221,6 +236,22 @@ export function resolveGroundLayers(
       footprint: { r0: ridgeRow, c0: 0, w: 1, h: 1 },
       payload,
       sortBias: -1 + (layer.order ?? 0) * 0.01,
-    }];
+    };
+    if (!layer.dropsPass || !payload.drops.length) return [item];
+    const dropRow = Math.max(0, Math.min(lastRow, Math.floor(h0 + layer.dropsPass.sortY)));
+    const drops: GroundLayerPayload = {
+      ...payload, id: `${payload.id}-drops`, dropOnly: true,
+      forest: undefined, rippleZones: undefined, puffs: undefined, blowingSnow: undefined, haze: undefined,
+      shadows: [], occlusion: undefined, castShadow: undefined, shade: false, plump: 0,
+    };
+    payload.drops = [];
+    return [{
+      ...item,
+      id: `groundLayer|${drops.id}`,
+      y: metrics.rowOffsetY[dropRow] ?? 0,
+      footprint: { ...item.footprint, r0: dropRow },
+      payload: drops,
+      sortBias: -1 + layer.dropsPass.order * 0.01,
+    }, item];
   });
 }

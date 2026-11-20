@@ -8,16 +8,17 @@ import { makeP } from "../runtime/p/makeP";
 import type { ShapeCanvas, ShapeDrawOptions } from "../shapes/types";
 import { shapeLifecycle, shapeProjection, shapeStyle } from "../shapes/options";
 import { applyFade, blurTowardFades, type ScreenFade } from "./fade";
-import { buildOutline, clamp01, horizonY, rowToY, type Bounds } from "./geometry";
-import { compositeOnto, offscreenContext } from "./offscreen";
-import { paintFarForest } from "./far-forest";
+import { buildOutline, clamp01, horizonY, rowToY, traceOpenPath, type Bounds } from "./shared/geometry";
+import { compositeOnto, offscreenContext } from "./shared/offscreen";
+import { paintForest } from "./forest";
 import { castContactShadow, paintOcclusion } from "./outer-shadows";
 import { drawBlowingSnow } from "./blowing-snow";
 import { drawPuffs } from "./puffs";
 import { drawHaze } from "./haze";
-import { drawRipples } from "./ripples";
+import { drawRippleZones } from "./ripple-zones";
+import { groundOpacityAt } from "./shared/opacity-cycle";
 import { paintDrop, paintRim, paintShadowSpot, shadeVolume } from "./surface-shading";
-import type { GroundFill, GroundLayerPayload, ResolvedLineFade, ResolvedShadowSpot } from "./types";
+import type { GroundFill, GroundLayerPayload, ResolvedGroundPoint, ResolvedLineFade, ResolvedShadowSpot } from "./types";
 
 interface Baked {
   key: string;
@@ -51,21 +52,31 @@ function resizing(width: number, height: number) {
   return now - lastResizeAt < RESIZE_SETTLE_MS;
 }
 
-const FAR_FOREST_MARGIN_K = 0.1;
+const FOREST_MARGIN_K = 0.1;
 
 // Room around the outline for halos, cast shadows, blur and far trees, in CSS pixels.
 function bakeMargin(payload: GroundLayerPayload, canvasH: number) {
   const occReach = payload.occlusion?.reach ?? 0;
   const castReach = payload.castShadow?.reach ?? 0;
-  const forest = payload.farForest?.length ? FAR_FOREST_MARGIN_K : 0;
+  const forest = payload.forest?.length ? FOREST_MARGIN_K : 0;
   const dropReach = Math.max(0, ...payload.drops.map((d) => Math.max(d.reach, ...(d.profile ?? []).map((s) => s.reach)) + d.blur * 3));
-  return (occReach * 2 + castReach * 3 + forest + dropReach) * canvasH + (payload.blur / 100) * canvasH * 3 + 4;
+  const soft = Math.max(0, ...payload.path.map((pt) => pt.soft ?? 0));
+  return (occReach * 2 + castReach * 3 + forest + dropReach) * canvasH + ((payload.blur + soft) / 100) * canvasH * 3 + 4;
 }
 
 // Ground layers are static: each renders once into a bitmap cropped to its visible area, and is only
 // re-rendered when the canvas size, light/dark mode, or the light's position changes. Ripples animate,
 // so they draw live on top every frame.
 export function drawGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: ShapeDrawOptions = {}) {
+  if (!payload.opacityCycle) { drawLayer(p, payload, opts); return; }
+  const target = p.drawingContext;
+  const time = (shapeLifecycle(opts).timeMs ?? p.millis()) / 1000;
+  target.save();
+  target.globalAlpha *= groundOpacityAt(payload.opacityCycle, time);
+  try { drawLayer(p, payload, opts); } finally { target.restore(); }
+}
+
+function drawLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: ShapeDrawOptions) {
   const projection = shapeProjection(opts);
   const style = shapeStyle(opts);
   const { rowOffsetY, rowHeights } = projection;
@@ -110,12 +121,12 @@ export function drawGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opt
     }
   }
 
-  if (payload.ripples?.length || payload.puffs?.length || payload.blowingSnow?.length || payload.haze?.length) {
+  if (payload.rippleZones?.length || payload.puffs?.length || payload.blowingSnow?.length || payload.haze?.length) {
     const timeSec = (shapeLifecycle(opts).timeMs ?? p.millis()) / 1000;
     const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
     const dark = style.darkMode === true;
     if (payload.haze?.length) drawHaze(p, payload.haze, y, dark, timeSec);
-    if (payload.ripples?.length) drawRipples(p, payload.ripples, y, rowHeights, dark, timeSec);
+    if (payload.rippleZones?.length) drawRippleZones(p, payload.rippleZones, y, rowHeights, dark, timeSec);
     if (payload.puffs?.length) drawPuffs(p, payload.puffs, y, rowHeights, dark, timeSec);
     if (payload.blowingSnow?.length) drawBlowingSnow(p, payload.blowingSnow, y, dark, timeSec);
   }
@@ -126,7 +137,8 @@ function bakeGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: Shap
   const { rowOffsetY, rowHeights } = projection;
   if (!rowOffsetY?.length || !rowHeights?.length) return null;
   const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
-  const { bounds } = buildOutline(payload.path, y);
+  if (!payload.path.length) return null;
+  const bounds = buildOutline(payload.path, y).bounds;
   const margin = bakeMargin(payload, p.height);
   const t = p.drawingContext.getTransform();
   const scale = t.a || 1;
@@ -144,7 +156,83 @@ function bakeGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: Shap
   bakeCtx.setTransform(scale, 0, 0, scale, t.e - x0, t.f - y0);
   const bakeSurface = { width: p.width, height: p.height, drawingContext: bakeCtx } as ShapeCanvas;
   renderGroundLayer(bakeSurface, payload, opts);
+  if (payload.cutout && payload.cutout.length >= 3) {
+    const mask = new Path2D();
+    buildOutline(payload.cutout, y).trace(mask);
+    bakeCtx.save();
+    bakeCtx.globalCompositeOperation = "destination-out";
+    bakeCtx.fillStyle = "#000";
+    bakeCtx.fill(mask);
+    bakeCtx.restore();
+  }
+  softenEdges(bakeCtx, payload.path, y, p.height);
   return { key, canvas, x: x0, y: y0, cssW: p.width, cssH: p.height, dark: shapeStyle(opts).darkMode === true };
+}
+
+// Blurs only the outline edges marked `soft`: a blurred copy of the finished layer is kept inside a feathered band
+// along those edges, and the crisp layer everywhere else. One pass per distinct softness.
+function softenEdges(ctx: CanvasRenderingContext2D, path: readonly ResolvedGroundPoint[], y: (row: number) => number, canvasH: number) {
+  const n = path.length;
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) {
+    const soft = path[i].soft ?? 0;
+    if (soft <= 0) continue;
+    const key = Math.round(soft * 100) / 100;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  }
+  if (!groups.size || typeof document === "undefined") return;
+
+  const t = ctx.getTransform();
+  const scale = t.a || 1;
+  const { width, height } = ctx.canvas;
+
+  for (const [soft, indices] of groups) {
+    const blurPx = (soft / 100) * canvasH * scale;
+    if (blurPx < 0.25) continue;
+
+    const band = new Path2D();
+    for (const i of indices) {
+      const prev = path[(i - 1 + n) % n];
+      const end = i === 0 ? { ...path[0], curve: undefined } : path[i];
+      traceOpenPath([prev, end], y, band);
+    }
+
+    const blurred = document.createElement("canvas");
+    blurred.width = width;
+    blurred.height = height;
+    const bctx = blurred.getContext("2d");
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = width;
+    maskCanvas.height = height;
+    const mask = maskCanvas.getContext("2d");
+    if (!bctx || !mask) return;
+
+    bctx.filter = `blur(${blurPx.toFixed(2)}px)`;
+    bctx.drawImage(ctx.canvas, 0, 0);
+
+    mask.setTransform(t);
+    mask.filter = `blur(${(blurPx * 0.6).toFixed(2)}px)`;
+    mask.lineWidth = (blurPx * 2.5) / scale;
+    mask.lineCap = "round";
+    mask.lineJoin = "round";
+    mask.strokeStyle = "#000";
+    mask.stroke(band);
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(maskCanvas, 0, 0);
+    ctx.restore();
+
+    bctx.globalCompositeOperation = "destination-in";
+    bctx.filter = "none";
+    bctx.drawImage(maskCanvas, 0, 0);
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(blurred, 0, 0);
+    ctx.restore();
+  }
 }
 
 // Back to front: the surface (when the layer has a fill), the far forest, then the fade.
@@ -162,15 +250,19 @@ function renderGroundLayer(p: ShapeCanvas, payload: GroundLayerPayload, opts: Sh
   const horizon = horizonY(rowOffsetY, rowHeights);
   const y = (row: number) => rowToY(row, rowOffsetY, rowHeights);
 
-  const { bounds: b, trace } = buildOutline(payload.path, y);
+  if (!payload.path.length) return;
+  const groundOutline = buildOutline(payload.path, y);
+  const b = groundOutline.bounds;
   const outline = new Path2D();
-  trace(outline);
+  groundOutline.trace(outline);
 
-  if (fill) paintSurface(ctx, p, payload, fill, outline, b, y, horizon, light);
-  if (payload.farForest?.length) {
+  if (payload.dropOnly) {
+    if (fill) for (const drop of payload.drops) paintDrop(ctx, drop, fill.shadow, y, p.height);
+  } else if (fill) paintSurface(ctx, p, payload, fill, outline, b, y, horizon, light, style.darkMode === true);
+  if (!payload.dropOnly && payload.forest?.length) {
     const surface = surfaceOver(ctx, p);
-    for (const forest of payload.farForest) {
-      paintFarForest(surface, forest, y, style.darkMode === true);
+    for (const forest of payload.forest) {
+      paintForest(surface, forest, y, style.darkMode === true);
     }
   }
 
@@ -208,7 +300,8 @@ function paintSurface(
   b: Bounds,
   y: (row: number) => number,
   horizon: number,
-  light: SceneLightContext | null | undefined
+  light: SceneLightContext | null | undefined,
+  dark: boolean
 ) {
   if (payload.occlusion) paintOcclusion(ctx, p, payload.occlusion, fill.shadow, outline, b);
   if (payload.castShadow) castContactShadow(ctx, p, payload.castShadow, fill.shadow, outline, y, b, light, horizon);
@@ -216,12 +309,20 @@ function paintSurface(
   for (const drop of payload.drops) paintDrop(ctx, drop, fill.shadow, y, p.height);
 
   ctx.save();
-  if (fill.topColor) {
+  if (fill.leftColor) {
+    const left = Math.max(0, b.left);
+    const right = Math.min(p.width, b.right);
+    const g = ctx.createLinearGradient(left, 0, Math.max(left + 1, right), 0);
+    g.addColorStop(0, rgbaCss(fill.leftColor, 1));
+    g.addColorStop(1, rgbaCss(fill.color, 1));
+    ctx.fillStyle = g;
+  } else if (fill.topColor) {
     const topRow = Math.min(...payload.path.map((pt) => pt.row));
     const top = Math.max(0, b.top);
     const bottom = fill.topDepth !== undefined ? y(topRow + fill.topDepth) : Math.min(p.height, b.bottom);
     const g = ctx.createLinearGradient(0, top, 0, Math.max(top + 1, bottom));
     g.addColorStop(0, rgbaCss(fill.topColor, 1));
+    if (fill.topHold) g.addColorStop(clamp01(fill.topHold), rgbaCss(fill.topColor, 1));
     g.addColorStop(1, rgbaCss(fill.color, 1));
     ctx.fillStyle = g;
   } else if (fill.nearColor) {
@@ -251,13 +352,14 @@ function paintSurface(
         right: b.right > p.width ? visible.right + span : visible.right,
       };
       shadeVolume(ctx, shading, light, horizon, fill.shadow, clamp01(fill.shadowStrength ?? 0.55));
-      if (payload.plump > 0) paintRim(ctx, outline, visible, light, fill.color, payload.plump);
+      paintRim(ctx, outline, visible, light, fill.color, payload.plump);
     }
   }
   payload.shadows.forEach((spot) => {
     const ref = spot.kind === "stroke" && spot.within !== undefined ? payload.shadows[spot.within] : undefined;
-    if (ref && ref !== spot) paintShadowWithin(ctx, spot, ref, fill.shadow, y, light, p.height);
-    else paintShadowSpot(ctx, spot, fill.shadow, y, light, p.height);
+    const color = (spot.kind === "stroke" ? (dark ? spot.darkColor ?? spot.color : spot.color) : undefined) ?? fill.shadow;
+    if (ref && ref !== spot) paintShadowWithin(ctx, spot, ref, color, y, light, p.width, p.height);
+    else paintShadowSpot(ctx, spot, color, y, light, p.width, p.height);
   });
   ctx.restore();
 }
@@ -271,17 +373,18 @@ function paintShadowWithin(
   shadow: RGB,
   y: (row: number) => number,
   light: SceneLightContext | null | undefined,
+  canvasW: number,
   canvasH: number
 ) {
   const own = offscreenContext("shadow-within", ctx);
   const mask = offscreenContext("shadow-within-mask", ctx);
   if (!own || !mask) return;
-  paintShadowSpot(own, spot, shadow, y, light, canvasH);
+  paintShadowSpot(own, spot, shadow, y, light, canvasW, canvasH);
   const coverage: ResolvedShadowSpot =
     ref.kind === "stroke"
       ? { ...ref, within: undefined, strength: { start: 1, end: 1 }, profile: ref.profile?.map((a) => ({ ...a, strength: undefined })) }
       : { ...ref, strength: 1 };
-  paintShadowSpot(mask, coverage, shadow, y, light, canvasH);
+  paintShadowSpot(mask, coverage, shadow, y, light, canvasW, canvasH);
   own.save();
   own.setTransform(1, 0, 0, 1, 0, 0);
   own.globalCompositeOperation = "destination-in";
@@ -303,5 +406,5 @@ function screenLineFade(f: ResolvedLineFade, y: (row: number) => number): Screen
     const dy = to.y - from.y;
     to = { x: from.x + dx * Math.cos(rad) - dy * Math.sin(rad), y: from.y + dx * Math.sin(rad) + dy * Math.cos(rad) };
   }
-  return { from, to, curve: f.curve, stops: f.stops };
+  return { from, to, curve: f.curve, stops: f.stops, strength: f.strength };
 }

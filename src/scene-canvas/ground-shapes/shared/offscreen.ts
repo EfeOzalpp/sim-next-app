@@ -1,4 +1,4 @@
-// src/scene-canvas/ground-shapes/offscreen.ts
+// src/scene-canvas/ground-shapes/shared/offscreen.ts
 
 const canvases = new Map<string, HTMLCanvasElement>();
 

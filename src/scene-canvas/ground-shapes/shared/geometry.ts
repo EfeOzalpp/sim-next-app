@@ -1,6 +1,6 @@
-// src/scene-canvas/ground-shapes/geometry.ts
+// src/scene-canvas/ground-shapes/shared/geometry.ts
 
-import type { ResolvedGroundPoint } from "./types";
+import type { ResolvedGroundPoint } from "../types";
 
 export interface Bounds {
   left: number;
@@ -139,22 +139,28 @@ export function buildOutline(path: readonly ResolvedGroundPoint[], y: (row: numb
   return { bounds, trace };
 }
 
-// Traces an open line (no closing edge, no rounding) with `curve` and `smooth` joins.
-export function traceOpenPath(path: readonly ResolvedGroundPoint[], y: (row: number) => number, out: CanvasPath) {
+// Traces an open line with `curve` and `smooth` joins. Optional rounding matches the ground outline.
+export function traceOpenPath(path: readonly ResolvedGroundPoint[], y: (row: number) => number, out: Pick<CanvasPath, "moveTo" | "lineTo" | "quadraticCurveTo">, roundCorners = false) {
   if (path.length < 2) return;
   const px: Px[] = path.map((pt) => ({
     x: pt.x,
     y: y(pt.row),
     c: pt.curve ? { x: pt.curve.x, y: y(pt.curve.row) } : null,
-    round: 0,
+    round: roundCorners ? pt.round ?? 0 : 0,
   }));
   path.forEach((pt, i) => {
     if (pt.smooth && i > 0 && i < path.length - 1) smoothJoin(px, i);
   });
+  const cuts = px.map((_, i) => roundCorners && i > 0 && i < px.length - 1 ? cornerCut(px, i) : null);
   out.moveTo(px[0].x, px[0].y);
   for (let i = 1; i < px.length; i++) {
     const pt = px[i];
+    const cut = cuts[i];
     if (pt.c) out.quadraticCurveTo(pt.c.x, pt.c.y, pt.x, pt.y);
+    else if (cut) {
+      out.lineTo(cut.a.x, cut.a.y);
+      out.quadraticCurveTo(pt.x, pt.y, cut.b.x, cut.b.y);
+    }
     else out.lineTo(pt.x, pt.y);
   }
 }

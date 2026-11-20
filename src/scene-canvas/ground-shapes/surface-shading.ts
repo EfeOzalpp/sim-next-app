@@ -3,17 +3,27 @@
 
 import { mixRgb, rgbaCss } from "../modifiers/index";
 import type { RGB, SceneLightContext } from "../modifiers/index";
-import { clamp01, lerp, traceOpenPath, type Bounds } from "./geometry";
-import { offscreenContext } from "./offscreen";
-import type { GroundShadowAnchor, ResolvedDrop, ResolvedShadowSpot, ResolvedShadowStroke } from "./types";
+import { shadowSizeBasis } from "../shared/sceneSizing";
+import { clamp01, lerp, traceOpenPath, type Bounds } from "./shared/geometry";
+import { compositeOnto, offscreenContext } from "./shared/offscreen";
+import type { GroundPlump, GroundShadowAnchor, ResolvedDrop, ResolvedShadowSpot, ResolvedShadowStroke } from "./types";
 
 // An oval lit core faces the light; shadow wraps around the far side and the base.
 // A low light shrinks and lifts the core (more wrap), a light far to the side pulls it sideways.
-export function shadeVolume(ctx: CanvasRenderingContext2D, b: Bounds, light: SceneLightContext, horizon: number, shadow: RGB, strength: number) {
+// `elevation` (0..1) overrides the height read from `horizon`, for callers drawing in their own local coordinates.
+export function shadeVolume(
+  ctx: CanvasRenderingContext2D,
+  b: Bounds,
+  light: SceneLightContext,
+  horizon: number,
+  shadow: RGB,
+  strength: number,
+  elevation?: number
+) {
   const w = b.right - b.left;
   const h = b.bottom - b.top;
   const centerX = (b.left + b.right) / 2;
-  const elevationK = clamp01((horizon - light.sourceY) / Math.max(1, horizon));
+  const elevationK = elevation ?? clamp01((horizon - light.sourceY) / Math.max(1, horizon));
   const towardLight = light.sourceX < centerX ? -1 : 1;
   const sideK = clamp01((Math.abs(centerX - light.sourceX) / Math.max(1, light.sceneW)) * 2);
 
@@ -38,7 +48,40 @@ export function shadeVolume(ctx: CanvasRenderingContext2D, b: Bounds, light: Sce
 
 // Soft light hugging the outline on the light-facing side. Stacked strokes of the outline,
 // clipped to the shape, build a falloff from the edge inward without a blur filter.
-export function paintRim(ctx: CanvasRenderingContext2D, outline: Path2D, b: Bounds, light: SceneLightContext, base: RGB, plump: number) {
+export function paintRim(ctx: CanvasRenderingContext2D, outline: Path2D, b: Bounds, light: SceneLightContext, base: RGB, plump: GroundPlump) {
+  if (typeof plump === "number") {
+    if (plump > 0) paintUniformRim(ctx, outline, b, light, base, plump);
+    return;
+  }
+  const top = Math.max(0, plump.top);
+  const bottom = Math.max(0, plump.bottom);
+  if (top === bottom) {
+    if (top > 0) paintUniformRim(ctx, outline, b, light, base, top);
+    return;
+  }
+
+  // Blend complete rim treatments, including their reach and softness. This only runs
+  // when the ground bitmap is baked; animation continues to reuse that bitmap.
+  for (const [strength, topWeight] of [[top, 1], [bottom, 0]]) {
+    if (strength <= 0) continue;
+    const rim = offscreenContext("rim-profile", ctx);
+    if (!rim) return;
+    paintUniformRim(rim, outline, b, light, base, strength);
+    rim.save();
+    rim.globalCompositeOperation = "destination-in";
+    const mask = rim.createLinearGradient(0, b.top, 0, Math.max(b.top + 1, b.bottom));
+    mask.addColorStop(0, `rgba(255,255,255,${topWeight})`);
+    mask.addColorStop(1, `rgba(255,255,255,${1 - topWeight})`);
+    rim.fillStyle = mask;
+    const w = b.right - b.left;
+    const h = b.bottom - b.top;
+    rim.fillRect(b.left - w, b.top - h, w * 3, h * 3);
+    rim.restore();
+    compositeOnto(ctx, rim);
+  }
+}
+
+function paintUniformRim(ctx: CanvasRenderingContext2D, outline: Path2D, b: Bounds, light: SceneLightContext, base: RGB, plump: number) {
   const cx = (b.left + b.right) / 2;
   const cy = (b.top + b.bottom) / 2;
   const dx = light.sourceX - cx;
@@ -90,10 +133,11 @@ export function paintShadowSpot(
   shadow: RGB,
   y: (row: number) => number,
   light: SceneLightContext | null | undefined,
+  canvasW: number,
   canvasH: number
 ) {
   if (spot.kind === "stroke") {
-    paintStrokeShadow(ctx, spot, shadow, y, canvasH);
+    paintStrokeShadow(ctx, spot, shadow, y, shadowSizeBasis(spot, canvasW, canvasH));
     return;
   }
   const top = y(spot.topRow);
@@ -117,12 +161,12 @@ export function paintShadowSpot(
 // A gaussian band along an open line. The shape is drawn far off-canvas and only its blurred canvas
 // shadow is offset back into place, so no hard core shows. With a profile, the line becomes a ribbon
 // whose width follows the profile, blurred once so overlapping parts never stack up.
-function paintStrokeShadow(ctx: CanvasRenderingContext2D, spot: ResolvedShadowStroke, shadow: RGB, y: (row: number) => number, canvasH: number) {
+function paintStrokeShadow(ctx: CanvasRenderingContext2D, spot: ResolvedShadowStroke, shadow: RGB, y: (row: number) => number, sizeBasisPx: number) {
   if (spot.path.length < 2) return;
   // Only anchors with a height shape the ribbon; the rest just set strength.
   const shaped = spot.profile?.filter((a): a is ShapeAnchor => a.height !== undefined);
   const profile = shaped?.length ? shaped : undefined;
-  const spread = Math.max(1, (profile ? Math.max(...profile.map((a) => a.height)) : spot.height) * canvasH);
+  const spread = Math.max(1, (profile ? Math.max(...profile.map((a) => a.height)) : spot.height) * sizeBasisPx);
   const baseStrength = (k: number) => spot.strength.start + (spot.strength.end - spot.strength.start) * k;
   const strengthAnchors = spot.profile?.filter((a) => a.strength !== undefined) ?? [];
   const anchorStrengths = strengthAnchors.length > 0;
@@ -130,20 +174,20 @@ function paintStrokeShadow(ctx: CanvasRenderingContext2D, spot: ResolvedShadowSt
   const strengthAt = (k: number) =>
     clamp01(anchorStrengths && spot.profile ? profileValue(spot.profile, k, (a) => a.strength ?? baseStrength(a.k)) : baseStrength(k));
   if (spot.flat) {
-    paintFlatRibbon(ctx, sampleOpenPath(spot.path, y), (k) => (profile ? profileHeight(profile, k) : spot.height) * canvasH,
+    paintFlatRibbon(ctx, sampleOpenPath(spot.path, y), (k) => (profile ? profileHeight(profile, k) : spot.height) * sizeBasisPx,
       rgbaCss(shadow, strengthAt(0)), spot.round?.start ?? 0, spot.round?.end ?? 0);
     return;
   }
   if (profile?.some((a) => a.blur !== undefined)) {
-    const fallback = spot.blur !== undefined ? spot.blur * canvasH : spread * 0.6;
-    paintLeveledRibbon(ctx, sampleOpenPath(spot.path, y), profile, canvasH, fallback, shadow, strengthAt, spot.round?.start ?? 0, spot.round?.end ?? 0);
+    const fallback = spot.blur !== undefined ? spot.blur * sizeBasisPx : spread * 0.6;
+    paintLeveledRibbon(ctx, sampleOpenPath(spot.path, y), profile, sizeBasisPx, fallback, shadow, strengthAt, spot.round?.start ?? 0, spot.round?.end ?? 0);
     return;
   }
   // A canvas shadow carries one opacity, so a strength that changes along the line takes the ribbon route.
   if (spot.strength.start !== spot.strength.end || anchorStrengths) {
     const flat: readonly ShapeAnchor[] = profile ?? [{ k: 0, height: spot.height }, { k: 1, height: spot.height }];
-    const softness = spot.blur !== undefined ? spot.blur * canvasH : profile ? spread * 0.6 : spread;
-    paintLeveledRibbon(ctx, sampleOpenPath(spot.path, y), flat, canvasH, softness, shadow, strengthAt, spot.round?.start ?? 1, spot.round?.end ?? 1);
+    const softness = spot.blur !== undefined ? spot.blur * sizeBasisPx : profile ? spread * 0.6 : spread;
+    paintLeveledRibbon(ctx, sampleOpenPath(spot.path, y), flat, sizeBasisPx, softness, shadow, strengthAt, spot.round?.start ?? 1, spot.round?.end ?? 1);
     return;
   }
   const deviceScale = ctx.getTransform().a || 1;
@@ -152,7 +196,7 @@ function paintStrokeShadow(ctx: CanvasRenderingContext2D, spot: ResolvedShadowSt
   ctx.translate(-away, 0);
   ctx.beginPath();
   if (profile) {
-    traceRibbon(ctx, sampleOpenPath(spot.path, y), (k) => profileHeight(profile, k) * canvasH, spot.round?.start ?? 1, spot.round?.end ?? 1);
+    traceRibbon(ctx, sampleOpenPath(spot.path, y), (k) => profileHeight(profile, k) * sizeBasisPx, spot.round?.start ?? 1, spot.round?.end ?? 1);
   } else {
     traceOpenPath(spot.path, y, ctx);
     ctx.lineCap = "round";
@@ -162,7 +206,7 @@ function paintStrokeShadow(ctx: CanvasRenderingContext2D, spot: ResolvedShadowSt
   ctx.fillStyle = rgbaCss(shadow, 1);
   ctx.strokeStyle = rgbaCss(shadow, 1);
   ctx.shadowColor = rgbaCss(shadow, clamp01(spot.strength.start));
-  const softness = spot.blur !== undefined ? spot.blur * canvasH : profile ? spread * 0.6 : spread;
+  const softness = spot.blur !== undefined ? spot.blur * sizeBasisPx : profile ? spread * 0.6 : spread;
   ctx.shadowBlur = Math.max(0, softness) * deviceScale;
   ctx.shadowOffsetX = away * deviceScale;
   ctx.shadowOffsetY = 0;
@@ -223,7 +267,7 @@ function paintLeveledRibbon(
   ctx: CanvasRenderingContext2D,
   samples: readonly Sample[],
   profile: readonly ShapeAnchor[],
-  canvasH: number,
+  sizeBasisPx: number,
   fallbackBlurPx: number,
   shadow: RGB,
   strengthAt: (k: number) => number,
@@ -231,8 +275,8 @@ function paintLeveledRibbon(
   roundEnd: number
 ) {
   if (samples.length < 2) return;
-  const blurPx = (k: number) => profileValue(profile, k, (a) => (a.blur !== undefined ? a.blur * canvasH : fallbackBlurPx));
-  const width = (k: number) => profileHeight(profile, k) * canvasH;
+  const blurPx = (k: number) => profileValue(profile, k, (a) => (a.blur !== undefined ? a.blur * sizeBasisPx : fallbackBlurPx));
+  const width = (k: number) => profileHeight(profile, k) * sizeBasisPx;
   const { left, right } = ribbonEdges(samples, width);
   const caps = ribbonCaps(samples, left, right, width, roundStart, roundEnd);
   const blurs = samples.map((s) => blurPx(s.k));

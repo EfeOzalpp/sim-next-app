@@ -13,6 +13,7 @@ export type {
 const FAR_SHAPE_BITMAP_ALWAYS_LIVE = [
   "sun",
   "groundLayer",
+  "loneTree",
 ] as const;
 
 // Depth masks are cache-stable by default. Animated color details keep moving

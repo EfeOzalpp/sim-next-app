@@ -1,6 +1,7 @@
 // src/scene-canvas/scene-logic/composeField.ts
 
 import { resolveGroundLayers } from "../ground-shapes/resolve";
+import { resolveLoneTrees } from "../ground-shapes/tree/resolve";
 import { currentViewportDeviceType, getLandscapeCountScale, type DeviceType } from "../shared/responsiveness";
 import { resolvePaddingSpec } from "../scene-rules/canvas-padding";
 import type { CanvasPaddingSpec } from "../scene-rules/canvas-padding";
@@ -295,5 +296,6 @@ export function composeField(opts: ComposeOpts): ComposeResult {
   if (!prelude) return { placed: [] };
   const { placed } = placePoolItems(prelude);
   const ground = resolveGroundLayers(opts.placements.groundLayers, prelude.metrics, prelude.canvas.w);
-  return { placed: [...ground, ...placed] };
+  const trees = resolveLoneTrees(opts.placements.loneTrees, prelude.metrics, prelude.canvas.w);
+  return { placed: [...ground, ...trees, ...placed] };
 }

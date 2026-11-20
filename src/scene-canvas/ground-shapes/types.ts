@@ -1,12 +1,16 @@
 // src/scene-canvas/ground-shapes/types.ts
 
 import type { RGB } from "../modifiers/index";
+import type { Bursts } from "./shared/burst-timing";
 
 // x: canvas fraction (0 = left edge, 1 = right edge).
 // y: ground rows below the horizon (0 = horizon line), fractional allowed.
 export interface GroundPoint {
   x: number;
   y: number;
+  // Ripple zones only: false marks the edge arriving here as an end cap.
+  // It still closes/clips the area, but does not shape a ripple. Mark two caps.
+  line?: boolean;
   // Quadratic control point for the segment arriving at this point.
   // "smooth" mirrors the previous segment's control through the previous point, so the join has no kink.
   curve?: { x: number; y: number } | "smooth";
@@ -17,11 +21,17 @@ export interface GroundPoint {
   // snapped onto this point's incoming tangent, in screen space. A straight next edge bends
   // the incoming curve instead.
   smooth?: boolean;
+  // Softens the edge arriving at this point, blending it into what's behind; blur as percent of canvas height,
+  // like the layer's `blur`. The rest of the outline stays crisp.
+  soft?: number;
 }
 
 // Flat surface color; shading comes from the scene light at draw time.
 export interface GroundFill {
   color: RGB;
+  // Blends from this at the visible left edge to `color` at the visible right edge.
+  // When present, this horizontal blend takes priority over topColor and nearColor.
+  leftColor?: RGB;
   // Blends from `color` at the horizon to this at the bottom of the screen, in screen space,
   // so neighboring layers sharing it (river + lake) stay seamless.
   nearColor?: RGB;
@@ -29,21 +39,41 @@ export interface GroundFill {
   // `topDepth` is how many rows below the top the blend finishes; default: the whole visible shape.
   topColor?: RGB;
   topDepth?: number;
+  // Share of the blend, 0..1, that stays topColor before easing into `color`. Default 0.
+  topHold?: number;
   shadow: RGB;
   // Peak shadow opacity, 0..1.
   shadowStrength?: number;
 }
 
+// Nonnegative rim amount; values above 1 give a wider, stronger rim.
+export type GroundPlump = number | { top: number; bottom: number };
+
+export interface GroundOpacityCycle {
+  // Fully invisible gap before the first event and between events, in seconds.
+  waitSec: readonly [number, number];
+  // Total visible event, including its rise, hold, and fall.
+  durationSec: readonly [number, number];
+  fadeInSec?: number;
+  fadeOutSec?: number;
+  alpha?: number;
+  seed?: number;
+}
+
 export interface GroundLayerSpec {
   id: string;
   path: readonly GroundPoint[];
+  // Remove this area from the baked surface and its shadows (e.g. keep a water channel clear).
+  cutout?: readonly GroundPoint[];
   // Without a fill the layer paints no surface, only what it carries (e.g. a far forest).
   fill?: GroundFill;
   darkFill?: GroundFill;
+  // Animate composition opacity without invalidating the baked surface/shadows.
+  opacityCycle?: GroundOpacityCycle;
   // Distant tree lines painted into this layer, in array order (last draws on top).
-  farForest?: GroundFarForestSpec | readonly GroundFarForestSpec[];
-  // Animated water ripples, drawn live every frame on top of the layer's baked surface.
-  ripples?: readonly GroundRippleSpec[];
+  forest?: GroundForestSpec | readonly GroundForestSpec[];
+  // Coordinated ripple patterns generated inside closed, ground-style outlines.
+  rippleZones?: readonly GroundRippleZoneSpec[];
   // Animated foam puffs along a shore, drawn live like ripples.
   puffs?: readonly GroundPuffSpec[];
   // Snow blown off a point, sweeping toward the viewer and swelling as it comes; drawn live like ripples.
@@ -60,8 +90,8 @@ export interface GroundLayerSpec {
   fade?: GroundFade | GroundLineFade | readonly (GroundFade | GroundLineFade)[];
   // Gaussian blur on the whole rendered layer, in percent of canvas height. Softens its edges into what's behind.
   blur?: number;
-  // 0..1: soft light caught along the edges facing the light, like thick rounded snow.
-  plump?: number;
+  // 0..1: soft edge light. A number is uniform; top/bottom blend vertically across the visible shape.
+  plump?: GroundPlump;
   // Soft contact shadow cast onto the layers behind, just outside this layer's outline.
   castShadow?: GroundCastShadow;
   // Light-independent ambient occlusion: a halo on the layers behind the outline, kept within the
@@ -71,6 +101,8 @@ export interface GroundLayerSpec {
   shadows?: readonly GroundShadowSpot[];
   // Hand-placed occlusion hanging straight down from a line, onto whatever is behind this layer.
   drops?: readonly GroundDrop[];
+  // Optional separate cached drop pass, allowing effects between drops and terrain.
+  dropsPass?: { sortY: number; order: number };
 }
 
 export interface GroundHazeSpec {
@@ -102,7 +134,9 @@ export interface GroundShadowBox {
 }
 
 // One profile anchor: k is the position along the line (0 = first path point, 1 = last).
-// height and blur are percent of canvas height; blur falls back to the stroke's blur.
+// Height and blur use the stroke's grow setting: canvas height by default,
+// or width-scaled reference height for grow:false (shared/sceneSizing).
+// Blur falls back to the stroke's blur.
 // An anchor without `height` only sets strength: width and blur ease past it from the anchors around it.
 export interface GroundShadowAnchor {
   k: number;
@@ -115,12 +149,14 @@ export interface GroundShadowAnchor {
 // A gaussian blur along an open line: straight, or curved with `curve` / `smooth` like layer paths.
 export interface GroundShadowStroke {
   path: readonly GroundPoint[];
-  // Gaussian spread perpendicular to the line, as percent of canvas height. Default 3.
+  // Defaults to true: thickness/blur scale with canvas height. False uses width-calibrated sizing.
+  grow?: boolean;
+  // Thickness perpendicular to the line, as percent of the selected size basis. Default 3.
   height?: number;
   // Varies the spread along the line: k is the position along it (0 = start, 1 = end), height as above.
   // Eases between anchors and holds the nearest value past the first and last. Overrides `height`.
   profile?: readonly GroundShadowAnchor[];
-  // Edge softness as percent of canvas height, independent of the width. Lower is crisper.
+  // Edge softness as percent of the selected size basis. Lower is crisper.
   // Default: `height` without a profile, 60% of the profile's largest height with one.
   blur?: number;
   // End caps of a profiled stroke: how far each bulges past its endpoint, 0 = flat, 1 = semicircle.
@@ -134,6 +170,10 @@ export interface GroundShadowStroke {
   // One solid fill of the band's outline in the shadow color at `strength`, with no blur or gradient.
   // Pairs with `within`, whose mask gives it soft edges.
   flat?: boolean;
+  // Paints this stroke in its own color instead of the layer's shadow color; `darkColor` for dark mode
+  // falls back to `color`. Pairs with `within` to tint part of another shadow.
+  color?: RGB;
+  darkColor?: RGB;
 }
 
 export type GroundShadowSpot = GroundShadowBox | GroundShadowStroke;
@@ -184,6 +224,8 @@ export interface GroundCastShadow {
 }
 
 export interface GroundFade {
+  // Fraction of the fade applied, 0..1. Default 1; 0.5 retains half the opacity at the faded edge.
+  strength?: number;
   // left/right/both fade across the visible width; top/bottom fade across the visible height.
   side: "left" | "right" | "both" | "top" | "bottom";
   // Fraction of the visible span the fade covers; with "both", split between the two ends.
@@ -199,50 +241,63 @@ export interface GroundFade {
   depth?: number;
 }
 
-// Broken dashed lines that copy `path` and drift away from it over time, fading in and out.
-// Distances, dash lengths and widths shrink with the local row height, so ripples flatten toward the horizon.
-export interface GroundRippleSpec {
-  // Open line, two points or more, same units as layer paths.
+export interface GroundRippleZoneSpec {
+  // Used by puff emitters to follow this zone's edge-wave cycle.
+  id: string;
+  // Closed area; same coordinates, curves, rounding and smooth joins as ground shapes.
+  // Mark its two end edges with line: false on their destination points.
   path: readonly GroundPoint[];
-  // Which side ripples move to, relative to walking the path from start to end. Default "both".
-  side?: "both" | "left" | "right";
-  // How far a ripple travels, in local row heights. Default 2.
-  reach?: number;
-  // Ripples on the move at once, per side. Default 3.
+  // Open wave bands between the side boundaries, each with its own timing. Minimum 2, default 5.
   lines?: number;
-  // Seconds for one ripple to travel the reach. Default 7.
+  // Average seconds for an approach/splash/retreat cycle. Default 18.
   period?: number;
-  // Speed multiplier on top of `period`: 2 = twice as fast, 0.5 = half. Default 1.
-  speed?: number;
-  // Dash and gap length, as fractions of canvas width at the bottom of the screen. Default [0.035, 0.03].
-  dash?: readonly [number, number];
-  // Stroke width at the bottom of the screen, in percent of canvas height. Default 0.35.
+  // Seconds the edge wave stays hidden at the bank while puffs play. Default 1.
+  splashSec?: number;
+  // Stroke width in percent of canvas height. Default 0.18.
   width?: number;
   color?: RGB;
   darkColor?: RGB;
-  // Peak opacity, 0..1. Default 0.5.
   alpha?: number;
   seed?: number;
+  // Temporary authoring overlay. Remove this to hide it; has no effect on wave geometry.
+  debugFill?: { color: RGB; alpha?: number };
+  // Opacity multiplier at the far/top end, easing toward 1 at the bottom. Default 0.12.
+  topAlpha?: number;
+  // Seconds for the broad visibility patches to travel along a wave. Default period * 1.4.
+  lengthPeriod?: number;
 }
 
-export interface ResolvedRipple {
+export interface ResolvedRippleZone {
+  id: string;
+  topAlpha: number;
+  lengthPeriod: number;
+  splashSec: number;
   path: readonly ResolvedGroundPoint[];
-  side: "both" | "left" | "right";
-  reach: number;
   lines: number;
   period: number;
-  dash: readonly [number, number];
   width: number;
   color: RGB;
   darkColor: RGB;
   alpha: number;
   seed: number;
+  debugFill?: { color: RGB; alpha?: number };
 }
 
 // Soft dots that appear at seeded spots along `path`, drift a little off it, and fade out to respawn elsewhere.
+export interface GroundPuffMotion {
+  // Offsets from the launch point in local perspective-row heights: x right, y down.
+  // Starts at (0, 0), bends through curve, and finishes at to. Negative curve.y rises.
+  curve: { x: number; y: number };
+  to: { x: number; y: number };
+  // Per-flight control-point variation in the same units. Default 0.12.
+  jitter?: number;
+}
+
 export interface GroundPuffSpec {
-  // Open line, two points or more, same units as layer paths.
-  path: readonly GroundPoint[];
+  // Launch from a zone bank when its edge wave arrives. No separate ripple or clock.
+  zone?: { id: string; side: "left" | "right"; along?: readonly [number, number] };
+  // Independent emitters can still use an open spawn line. Not needed with zone.
+  path?: readonly GroundPoint[];
   // Which side puffs drift to, relative to walking the path from start to end. Default "both".
   side?: "both" | "left" | "right";
   // Puffs alive at once. Default 12.
@@ -253,6 +308,10 @@ export interface GroundPuffSpec {
   speed?: number;
   // How far a puff drifts off the path over its life, in local row heights. Default 0.4.
   drift?: number;
+  // Optional curved flight in screen directions, replacing side/drift motion.
+  motion?: GroundPuffMotion;
+  // Launch in timed spills like blowing snow. In-flight puffs finish after a spill ends.
+  bursts?: Bursts;
   // Radius range at the bottom of the screen, in percent of canvas height. Default [0.12, 0.3].
   size?: readonly [number, number];
   color?: RGB;
@@ -263,6 +322,9 @@ export interface GroundPuffSpec {
 }
 
 export interface ResolvedPuff {
+  zone?: { ripple: ResolvedRippleZone; side: "left" | "right"; along?: readonly [number, number] };
+  motion?: GroundPuffMotion;
+  bursts?: Bursts;
   path: readonly ResolvedGroundPoint[];
   side: "both" | "left" | "right";
   count: number;
@@ -359,7 +421,7 @@ export interface ResolvedBlowingSnow {
 }
 
 // Same units as path points.
-export interface GroundFarForestSpec {
+export interface GroundForestSpec {
   // The band the trees stand on, from `from` to `to`. Each stop lifts the line by `h` rows at `k`
   // (0 = from, 1 = to); the line runs straight between stops.
   line: {
@@ -372,6 +434,10 @@ export interface GroundFarForestSpec {
   seed?: number;
   // Which tree set to draw. Default "far".
   trees?: "far" | "mid";
+  // Exact snow-cap color after atmospheric depth tinting. Omit to use the tree palette.
+  snowColor?: RGB;
+  // Night override; falls back to snowColor, then the depth-tinted palette.
+  darkSnowColor?: RGB;
   // Atmospheric depth, 0 (closest, colors as authored) to 10 (fully haze-colored): trees blend toward the haze color,
   // flattening into a silhouette. Set per forest, independent of the rows it stands on. Default 0.
   depth?: number;
@@ -379,7 +445,9 @@ export interface GroundFarForestSpec {
   size?: number;
 }
 
-export interface ResolvedFarForest {
+export interface ResolvedForest {
+  snowColor?: RGB;
+  darkSnowColor?: RGB;
   // The line's corners in order, x in pixels, row as an absolute grid row.
   line: readonly { x: number; row: number }[];
   count: number;
@@ -391,6 +459,8 @@ export interface ResolvedFarForest {
 
 // Fades across a band set by two points (same units as path): fully kept at `from`, gone at `to`.
 export interface GroundLineFade {
+  // Fraction of the fade applied, 0..1. Default 1; 0 disables the fade.
+  strength?: number;
   from: { x: number; y: number };
   to: { x: number; y: number };
   // Tilts the fade in degrees, turning `to` around `from` on screen without changing the band's length.
@@ -401,6 +471,7 @@ export interface GroundLineFade {
 }
 
 export interface ResolvedLineFade {
+  strength?: number;
   from: { x: number; row: number };
   to: { x: number; row: number };
   angle?: number;
@@ -412,26 +483,31 @@ export interface ResolvedLineFade {
 export interface ResolvedGroundPoint {
   x: number;
   row: number;
+  line?: boolean;
   curve?: { x: number; row: number };
   round?: number;
   smooth?: boolean;
+  soft?: number;
 }
 
 export interface GroundLayerPayload {
   // The layer's id, so its bitmap can be reused while a resize is in progress.
   id: string;
+  dropOnly?: boolean;
   path: readonly ResolvedGroundPoint[];
+  cutout?: readonly ResolvedGroundPoint[];
   fill?: GroundFill;
   darkFill?: GroundFill;
-  farForest?: readonly ResolvedFarForest[];
-  ripples?: readonly ResolvedRipple[];
+  opacityCycle?: GroundOpacityCycle;
+  forest?: readonly ResolvedForest[];
+  rippleZones?: readonly ResolvedRippleZone[];
   puffs?: readonly ResolvedPuff[];
   blowingSnow?: readonly ResolvedBlowingSnow[];
   haze?: readonly ResolvedGroundHaze[];
   shade: boolean;
   fades: readonly (GroundFade | ResolvedLineFade)[];
   blur: number;
-  plump: number;
+  plump: GroundPlump;
   castShadow?: GroundCastShadow & { untilRow?: number };
   occlusion?: GroundOcclusion;
   shadows: readonly ResolvedShadowSpot[];
@@ -451,6 +527,7 @@ export interface ResolvedShadowBox {
 
 export interface ResolvedShadowStroke {
   kind: "stroke";
+  grow?: boolean;
   path: readonly ResolvedGroundPoint[];
   height: number;
   profile?: readonly GroundShadowAnchor[];
@@ -459,6 +536,8 @@ export interface ResolvedShadowStroke {
   strength: { start: number; end: number };
   within?: number;
   flat: boolean;
+  color?: RGB;
+  darkColor?: RGB;
 }
 
 export type ResolvedShadowSpot = ResolvedShadowBox | ResolvedShadowStroke;

@@ -38,10 +38,15 @@ export const DEFAULT_DARK_FOG: FogSceneSpec = {
   ground: null,
 } as const;
 
+const FOG_OFF: FogSceneSpec = {
+  sky: { layerAlpha: 0 },
+  ground: null,
+} as const;
+
 export const FOG: Record<SceneLookupKey, FogSceneSpec | null> = {
-  sim: DEFAULT_FOG,
+  sim: FOG_OFF, // DEFAULT_FOG
 } as const;
 
 export const FOG_DARK: Record<SceneLookupKey, FogSceneSpec | null> = {
-  sim: DEFAULT_DARK_FOG,
+  sim: FOG_OFF, // DEFAULT_DARK_FOG
 } as const;

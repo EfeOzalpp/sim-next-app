@@ -13,6 +13,7 @@ export const SHAPE_FOOTPRINTS = {
   sun: { w: 2, h: 2 },
   tree: { w: 1, h: 3 },
   groundLayer: { w: 1, h: 1 },
+  loneTree: { w: 1, h: 1 },
 } satisfies Record<ShapeName, Size>;
 
 export function footprintForShape(shape: ShapeName): Size {

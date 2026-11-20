@@ -1,4 +1,4 @@
-// src/scene-canvas/ground-shapes/far-forest/jitter.ts
+// src/scene-canvas/ground-shapes/forest/jitter.ts
 
 import { seeded01 } from "../../modifiers/index";
 import type { FarTreeTier, FarTreeTierPoint, FarTreeVariant } from "./variants";

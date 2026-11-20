@@ -5,6 +5,7 @@ export const SHAPES = [
   'sun',
   'tree',
   'groundLayer',
+  'loneTree',
 ] as const;
 
 export type ShapeName = (typeof SHAPES)[number];
